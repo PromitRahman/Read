@@ -208,6 +208,11 @@
       cursor: pointer;
     }
     .tool-btn.active { background: var(--accent); color: #fff; border-color: var(--accent); }
+    .mobile-only-btn { display: none; }
+    @media (max-width: 768px) {
+      .mobile-only-btn { display: inline-flex; align-items: center; }
+    }
+
     .color-dots { display: flex; align-items: center; gap: 7px; }
     .color-dot {
       width: 24px;
@@ -240,10 +245,8 @@
       overflow-wrap: anywhere;
       user-select: text;
       -webkit-user-select: text;
-      transition: filter 0.2s ease, background 0.2s ease, color 0.2s ease;
+      transition: background 0.2s ease, color 0.2s ease;
     }
-    .reader-card.filter-lifted { filter: contrast(1.14) saturate(1.15); }
-    body.dark .reader-card.filter-lifted { filter: brightness(0.86) contrast(1.22); }
     .reader-card mark.hl { background: var(--hl); color: #18181b; padding: 1px 2px; border-radius: 3px; }
     .reader-card span.ul { text-decoration: underline; text-decoration-color: var(--ul); text-decoration-thickness: 2.5px; color: var(--ul); }
 
@@ -270,6 +273,26 @@
       cursor: pointer;
     }
     .board-action-bar button:hover, .sel-pill button:hover { background: var(--accent); }
+
+    /* Mobile Mark Action Sheet */
+    .mobile-mark-sheet {
+      position: fixed;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      z-index: 78;
+      display: none;
+      flex-direction: column;
+      gap: 10px;
+      background: var(--surface);
+      color: var(--ink);
+      border-top: 2px solid var(--accent);
+      border-radius: 20px 20px 0 0;
+      padding: 16px;
+      box-shadow: 0 -14px 36px rgba(0,0,0,0.45);
+    }
+    .mobile-mark-sheet.open { display: flex; }
+    .mobile-mark-actions { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
 
     .side-stack { display: flex; flex-direction: column; gap: 12px; }
     .side-card {
@@ -522,6 +545,7 @@
       <button class="tool-btn active" data-mode="highlight" type="button">Highlight</button>
       <button class="tool-btn" data-mode="underline" type="button">Red Underline</button>
       <button class="tool-btn" id="openLookupBtn" type="button">Search / Translate</button>
+      <button class="tool-btn mobile-only-btn" id="mobileMarkBtn" type="button">Mark</button>
     </div>
 
     <div class="workspace">
@@ -554,7 +578,21 @@
     </footer>
   </main>
 
-  <!-- Mobile/Desktop Selection Pill (appears while dragging handles) -->
+  <!-- Mobile Mark Sheet (after dragging sentence + tapping Mark) -->
+  <div class="mobile-mark-sheet" id="mobileMarkSheet" role="dialog" aria-label="Mark Selection">
+    <div class="popup-top" style="margin-bottom:2px;">
+      <strong>Mark Selection</strong>
+      <button class="icon-btn" id="closeMobileMarkBtn" type="button">✕</button>
+    </div>
+    <div id="mobileMarkPreview" style="font-size:13px; color:var(--muted); max-height:54px; overflow:auto;"></div>
+    <div class="mobile-mark-actions">
+      <button class="tool-btn active" id="sheetHighlightBtn" type="button">Highlight</button>
+      <button class="tool-btn" id="sheetUnderlineBtn" type="button">Underline</button>
+      <button class="tool-btn" id="sheetTranslateBtn" type="button">Translate</button>
+    </div>
+  </div>
+
+  <!-- Mobile/Desktop Selection Pill -->
   <div class="sel-pill" id="selPill" role="toolbar" aria-label="Selection Actions">
     <button type="button" id="pillMarkBtn">Mark</button>
     <button type="button" id="pillTranslateBtn">Translate</button>
@@ -722,7 +760,7 @@
 
     const deck = [{
       title: "Welcome Note",
-      html: "<p>Drag across any sentence on mobile or desktop, then tap <strong>Mark</strong> (or <strong>Translate</strong>) on the floating bar. Tap a single word to look up vocabulary, or long-press to paste text / add PDF.</p>",
+      html: "<p>Drag across any sentence on mobile, then tap <strong>Mark</strong> beside Search/Translate to Highlight, Underline, or Translate. Tap a single word for dictionary meaning.</p>",
       color: ""
     }];
     let deckIndex = 0;
@@ -797,23 +835,16 @@
       });
     });
 
-    document.getElementById("themeBtn").addEventListener("click", e => {
-      document.body.classList.toggle("dark");
-      e.target.textContent = document.body.classList.contains("dark") ? "Light" : "Dark";
+    const themeBtn = document.getElementById("themeBtn");
+    themeBtn.addEventListener("click", () => {
+      const isDark = document.body.classList.toggle("dark");
+      themeBtn.textContent = isDark ? "☀️" : "🌙";
       if (!currentColor && colorDots.firstElementChild) {
-        colorDots.firstElementChild.style.background = document.body.classList.contains("dark") ? "#f4f4f6" : "#18181b";
+        colorDots.firstElementChild.style.background = isDark ? "#f4f4f6" : "#18181b";
       }
     });
     document.getElementById("fontDown").addEventListener("click", () => { fontSize = Math.max(14, fontSize - 2); reader.style.fontSize = fontSize + "px"; });
     document.getElementById("fontUp").addEventListener("click", () => { fontSize = Math.min(36, fontSize + 2); reader.style.fontSize = fontSize + "px"; });
-
-    const filterLiftBtn = document.getElementById("filterLiftBtn");
-    filterLiftBtn.addEventListener("click", () => {
-      const lifted = filterLiftBtn.dataset.state === "lift";
-      filterLiftBtn.dataset.state = lifted ? "light" : "lift";
-      filterLiftBtn.textContent = lifted ? "💡" : "🔆";
-      reader.classList.toggle("filter-lifted", !lifted);
-    });
 
     const courseModal = document.getElementById("courseModal");
     const courseFrame = document.getElementById("courseFrame");
@@ -901,7 +932,7 @@
       e.target.value = "";
     });
 
-    // Dictionary + Bengali translation + cache
+    // Dictionary + Bengali translation (Google -> MyMemory fallback) + safe cache
     function looksLikeTransliteration(word, bn) {
       const w = word.toLowerCase().replace(/[^a-z]/g, "");
       const b = bn.trim();
@@ -911,35 +942,61 @@
     async function fetchMeaning(query, isSentence) {
       const clean = query.trim();
       const key = `${isSentence ? "s" : "w"}:${clean.toLowerCase()}`;
-      if (vocabCache[key]) return vocabCache[key];
+      const cached = vocabCache[key];
+      if (cached && cached.bn && !cached.bn.startsWith("Translation unavailable") && cached.bn !== "(Unavailable)") {
+        return cached;
+      }
 
       const q = encodeURIComponent(clean);
       let bn = "";
+
       try {
         const r = await fetch(`https://translate.googleapis.com/translate_a/single?client=gtx&sl=en&tl=bn&dt=t&dt=bd&q=${q}`);
-        const d = await r.json();
-        const senses = [];
-        if (!isSentence && Array.isArray(d?.[1])) {
-          d[1].forEach(entry => (entry?.[1] || []).forEach(m => {
-            if (!looksLikeTransliteration(clean, m) && !senses.includes(m)) senses.push(m);
-          }));
+        if (r.ok) {
+          const d = await r.json();
+          const senses = [];
+          if (!isSentence && Array.isArray(d?.[1])) {
+            d[1].forEach(entry => (entry?.[1] || []).forEach(m => {
+              if (!looksLikeTransliteration(clean, m) && !senses.includes(m)) senses.push(m);
+            }));
+          }
+          const primary = (d?.[0] || []).map(x => x[0]).join("").trim();
+          bn = senses.length ? senses.slice(0, 5).join(", ") : primary;
         }
-        const primary = (d?.[0] || []).map(x => x[0]).join("").trim();
-        bn = senses.length ? senses.slice(0, 5).join(", ") : primary;
       } catch {}
+
+      if (!bn) {
+        try {
+          const r = await fetch(`https://api.mymemory.translated.net/get?q=${q}&langpair=en|bn`);
+          if (r.ok) {
+            const d = await r.json();
+            bn = (d?.responseData?.translatedText || "").trim();
+          }
+        } catch {}
+      }
 
       let defs = [];
       if (!isSentence) {
         try {
           const r = await fetch(`https://api.dictionaryapi.dev/api/v2/entries/en/${encodeURIComponent(clean.toLowerCase())}`);
-          const d = await r.json();
-          defs = (d?.[0]?.meanings || []).slice(0, 2).map(m => `[${m.partOfSpeech}] ${m.definitions?.[0]?.definition || ""}`);
+          if (r.ok) {
+            const d = await r.json();
+            defs = (d?.[0]?.meanings || []).slice(0, 2).map(m => `[${m.partOfSpeech}] ${m.definitions?.[0]?.definition || ""}`);
+          }
         } catch {}
       }
 
-      const result = { query: clean, bn: bn || "(Unavailable)", defs, isSentence };
-      vocabCache[key] = result;
-      try { localStorage.setItem("promit_vocab_cache", JSON.stringify(vocabCache)); } catch {}
+      const result = {
+        query: clean,
+        bn: bn || "Translation unavailable right now (check network/ad-blocker).",
+        defs,
+        isSentence
+      };
+
+      if (bn) {
+        vocabCache[key] = result;
+        try { localStorage.setItem("promit_vocab_cache", JSON.stringify(vocabCache)); } catch {}
+      }
       return result;
     }
 
@@ -995,8 +1052,10 @@
     document.getElementById("popupSearchBtn").addEventListener("click", runPopupSearch);
     popupSearchInput.addEventListener("keydown", e => { if (e.key === "Enter") runPopupSearch(); });
 
-    // Mobile-safe selection pill + multi-node marking
+    // Mobile-safe selection pill + Mobile Mark Sheet + multi-node marking
     const selPill = document.getElementById("selPill");
+    const mobileMarkSheet = document.getElementById("mobileMarkSheet");
+    const mobileMarkPreview = document.getElementById("mobileMarkPreview");
     let selTimer = null;
 
     function wrapRangeSafe(range, tagName, className) {
@@ -1013,11 +1072,14 @@
       }
     }
 
-    function applyMarkToRange(range) {
-      if (!range) return;
+    function applyMarkWithMode(targetMode) {
+      if (!savedRange) return;
       pushUndo();
-      if (mode === "underline") wrapRangeSafe(range, "span", "ul");
-      else wrapRangeSafe(range, "mark", "hl");
+      if (targetMode === "underline") wrapRangeSafe(savedRange, "span", "ul");
+      else wrapRangeSafe(savedRange, "mark", "hl");
+      window.getSelection()?.removeAllRanges();
+      selPill.classList.remove("open");
+      mobileMarkSheet.classList.remove("open");
     }
 
     function positionSelPill(range) {
@@ -1051,12 +1113,26 @@
       }, 140);
     });
 
-    document.getElementById("pillMarkBtn").addEventListener("click", () => {
-      if (!savedRange) return;
-      applyMarkToRange(savedRange);
-      window.getSelection()?.removeAllRanges();
-      selPill.classList.remove("open");
+    // Mobile Mark button beside Search / Translate
+    document.getElementById("mobileMarkBtn").addEventListener("click", () => {
+      const text = (window.getSelection()?.toString().trim() || savedSelectionText || "").trim();
+      if (!text) {
+        mobileMarkPreview.textContent = "Drag across a sentence first, then tap Mark.";
+      } else {
+        mobileMarkPreview.textContent = `"${text}"`;
+      }
+      mobileMarkSheet.classList.add("open");
     });
+    document.getElementById("closeMobileMarkBtn").addEventListener("click", () => mobileMarkSheet.classList.remove("open"));
+    document.getElementById("sheetHighlightBtn").addEventListener("click", () => applyMarkWithMode("highlight"));
+    document.getElementById("sheetUnderlineBtn").addEventListener("click", () => applyMarkWithMode("underline"));
+    document.getElementById("sheetTranslateBtn").addEventListener("click", async () => {
+      const line = (window.getSelection()?.toString().trim() || savedSelectionText || "").trim();
+      mobileMarkSheet.classList.remove("open");
+      if (line) await lookupAndShow(line, true);
+    });
+
+    document.getElementById("pillMarkBtn").addEventListener("click", () => applyMarkWithMode(mode));
 
     document.getElementById("pillTranslateBtn").addEventListener("click", async () => {
       const line = savedSelectionText || window.getSelection()?.toString().trim();
@@ -1080,7 +1156,7 @@
       }
     });
 
-    // Single tap word lookup (when not sweeping)
+    // Single tap word lookup
     reader.addEventListener("click", async e => {
       if (window.getSelection()?.toString().trim()) return;
       let range = null;
