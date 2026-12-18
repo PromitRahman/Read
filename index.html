@@ -1,0 +1,1179 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Promit — Literature Studio</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Bengali:wght@400;600;700&display=swap" rel="stylesheet" />
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  <style>
+    :root {
+      --bg: #efeae2;
+      --surface: #faf9f6;
+      --panel: #e4dfd5;
+      --ink: #18181b;
+      --muted: #57534e;
+      --accent: #ec5900;
+      --accent-soft: rgba(236, 89, 0, 0.14);
+      --border: #d6d0c4;
+      --hl: #fef08a;
+      --ul: #dc2626;
+      --header: #121214;
+      --radius: 16px;
+    }
+    body.dark {
+      --bg: #0c0c0f;
+      --surface: #141419;
+      --panel: #1d1d24;
+      --ink: #f4f4f6;
+      --muted: #a1a1aa;
+      --border: #2e2e38;
+      --header: #08080a;
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      min-height: 100%;
+      background: var(--bg);
+      color: var(--ink);
+      font-family: "Segoe UI", "Noto Sans Bengali", system-ui, sans-serif;
+    }
+
+    /* Meteor Gate */
+    .gate-screen {
+      position: fixed;
+      inset: 0;
+      z-index: 100;
+      background: radial-gradient(circle at 20% 15%, #2a1810, #0c0c10 70%);
+      color: #fafaf9;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+      overflow: hidden;
+    }
+    .gate-screen.hidden { display: none; }
+    .meteor {
+      position: absolute;
+      width: 180px;
+      height: 2px;
+      background: linear-gradient(90deg, rgba(255,100,0,0), #ff6400, #fff);
+      transform: rotate(-32deg);
+      border-radius: 999px;
+      animation: meteorFly 4.2s linear infinite;
+      opacity: 0;
+    }
+    .meteor:nth-child(1) { top: 12%; left: 75%; animation-delay: 0s; }
+    .meteor:nth-child(2) { top: 28%; left: 90%; animation-delay: 1.5s; }
+    .meteor:nth-child(3) { top: 5%; left: 55%; animation-delay: 2.9s; }
+    @keyframes meteorFly {
+      0% { transform: translate(0, 0) rotate(-32deg); opacity: 0; }
+      15% { opacity: 1; }
+      85% { opacity: 1; }
+      100% { transform: translate(-520px, 310px) rotate(-32deg); opacity: 0; }
+    }
+    .gate-card {
+      position: relative;
+      z-index: 2;
+      width: 100%;
+      max-width: 440px;
+      background: rgba(24, 24, 28, 0.92);
+      backdrop-filter: blur(14px);
+      border: 1px solid rgba(255,255,255,0.12);
+      border-radius: 24px;
+      padding: 32px 26px;
+      text-align: center;
+      box-shadow: 0 24px 70px rgba(0,0,0,0.55);
+    }
+    .pill-badge {
+      display: inline-flex;
+      padding: 6px 14px;
+      border-radius: 999px;
+      background: var(--accent-soft);
+      color: #ff8533;
+      font-size: 12px;
+      font-weight: 700;
+    }
+    .gate-card h1 { margin: 16px 0 8px; font-size: 30px; font-family: Georgia, serif; }
+    .gate-card p { margin: 0 0 22px; color: #d4d4d8; font-size: 14px; line-height: 1.55; }
+    .btn-go {
+      width: 100%;
+      border: 0;
+      border-radius: 999px;
+      padding: 14px 24px;
+      background: linear-gradient(135deg, #ec5900, #ff7b29);
+      color: #fff;
+      font-size: 16px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .form-step { display: none; text-align: left; }
+    .form-step.active { display: block; }
+    .field { margin-bottom: 14px; }
+    .field label { display: block; font-size: 12px; color: #d4d4d8; margin-bottom: 6px; font-weight: 600; }
+    .field input, .field select {
+      width: 100%;
+      padding: 12px 14px;
+      border-radius: 12px;
+      border: 1px solid rgba(255,255,255,0.16);
+      background: rgba(12,12,15,0.85);
+      color: #fff;
+      font-size: 14px;
+    }
+    .wait-box {
+      display: none;
+      margin-top: 16px;
+      padding: 16px;
+      border-radius: 16px;
+      background: rgba(236, 89, 0, 0.14);
+      border: 1px solid rgba(236, 89, 0, 0.45);
+      color: #ffedd5;
+      font-size: 14px;
+      line-height: 1.6;
+      text-align: center;
+    }
+    .wait-box.show { display: block; }
+
+    /* Header */
+    header {
+      position: sticky;
+      top: 0;
+      z-index: 30;
+      min-height: 58px;
+      background: var(--header);
+      color: #fafaf9;
+      border-bottom: 2px solid var(--accent);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 8px 16px;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-family: Georgia, serif;
+      font-size: 18px;
+      font-weight: 700;
+      margin-right: auto;
+    }
+    .brand span { color: var(--accent); }
+    .nav-right {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-left: auto;
+    }
+    .nav-btn {
+      border: 1px solid rgba(255,255,255,0.16);
+      background: rgba(255,255,255,0.06);
+      color: #fff;
+      padding: 7px 12px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      text-decoration: none;
+    }
+    .nav-btn.primary { background: var(--accent); border-color: var(--accent); }
+
+    /* Studio */
+    .app-shell { display: none; min-height: calc(100vh - 58px); flex-direction: column; }
+    .app-shell.active { display: flex; }
+    .toolbar, .controls {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+      padding: 10px 14px;
+      background: var(--panel);
+      border-bottom: 1px solid var(--border);
+    }
+    .deck-status { font-size: 12px; color: var(--muted); font-weight: 600; margin-left: 4px; }
+    .tool-btn {
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--ink);
+      padding: 7px 12px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .tool-btn.active { background: var(--accent); color: #fff; border-color: var(--accent); }
+    .color-dots { display: flex; align-items: center; gap: 7px; }
+    .color-dot {
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      border: 2px solid transparent;
+      cursor: pointer;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.2);
+    }
+    .color-dot.active { border-color: var(--accent); transform: scale(1.12); }
+
+    .workspace {
+      flex: 1;
+      display: grid;
+      grid-template-columns: 1fr 310px;
+      gap: 14px;
+      padding: 14px;
+    }
+    .reader-card {
+      position: relative;
+      background: var(--surface);
+      color: var(--ink);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 24px;
+      min-height: 480px;
+      line-height: 1.85;
+      font-family: Georgia, "Noto Sans Bengali", serif;
+      font-size: 19px;
+      overflow-wrap: anywhere;
+      user-select: text;
+      -webkit-user-select: text;
+      transition: filter 0.2s ease, background 0.2s ease, color 0.2s ease;
+    }
+    .reader-card.filter-lifted { filter: contrast(1.14) saturate(1.15); }
+    body.dark .reader-card.filter-lifted { filter: brightness(0.86) contrast(1.22); }
+    .reader-card mark.hl { background: var(--hl); color: #18181b; padding: 1px 2px; border-radius: 3px; }
+    .reader-card span.ul { text-decoration: underline; text-decoration-color: var(--ul); text-decoration-thickness: 2.5px; color: var(--ul); }
+
+    .board-action-bar, .sel-pill {
+      position: fixed;
+      z-index: 68;
+      display: none;
+      gap: 6px;
+      padding: 6px;
+      border-radius: 999px;
+      background: #141821;
+      border: 1px solid rgba(255,255,255,0.16);
+      box-shadow: 0 12px 28px rgba(0,0,0,0.45);
+    }
+    .board-action-bar.open, .sel-pill.open { display: flex; }
+    .board-action-bar button, .sel-pill button {
+      border: 0;
+      border-radius: 999px;
+      padding: 6px 11px;
+      background: rgba(255,255,255,0.08);
+      color: #fff;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .board-action-bar button:hover, .sel-pill button:hover { background: var(--accent); }
+
+    .side-stack { display: flex; flex-direction: column; gap: 12px; }
+    .side-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .vocab-list { display: flex; flex-direction: column; gap: 8px; max-height: 430px; overflow: auto; }
+    .vocab-item {
+      padding: 10px 12px;
+      border-radius: 12px;
+      background: var(--bg);
+      border-left: 4px solid var(--accent);
+    }
+
+    /* Popups */
+    .vocab-popup {
+      position: fixed;
+      z-index: 60;
+      display: none;
+      background: var(--surface);
+      color: var(--ink);
+      border: 1px solid var(--border);
+      box-shadow: 0 18px 45px rgba(0,0,0,0.35);
+      padding: 16px;
+      border-radius: 18px;
+    }
+    .vocab-popup.open { display: block; }
+    .vocab-popup.word-mode {
+      top: 72px;
+      right: 12px;
+      width: min(360px, calc(100vw - 24px));
+      animation: slideRight 0.2s ease-out;
+    }
+    .vocab-popup.sentence-mode {
+      left: 0;
+      right: 0;
+      bottom: 0;
+      border-radius: 22px 22px 0 0;
+      max-height: 68vh;
+      overflow: auto;
+      animation: slideUp 0.22s ease-out;
+    }
+    @keyframes slideRight { from { opacity: 0; transform: translateX(28px); } to { opacity: 1; transform: translateX(0); } }
+    @keyframes slideUp { from { opacity: 0; transform: translateY(45px); } to { opacity: 1; transform: translateY(0); } }
+
+    .popup-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 10px; }
+    .icon-btn {
+      border: 0;
+      background: var(--panel);
+      color: var(--ink);
+      border-radius: 999px;
+      padding: 6px 11px;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .lookup-row { display: flex; gap: 6px; margin-bottom: 10px; }
+    .lookup-input {
+      flex: 1;
+      padding: 8px 12px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--ink);
+      font-size: 13px;
+    }
+
+    /* See Picture Drawer */
+    .pic-drawer {
+      position: fixed;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      height: 54vh;
+      z-index: 75;
+      display: none;
+      flex-direction: column;
+      background: var(--surface);
+      color: var(--ink);
+      border-top: 2px solid var(--accent);
+      border-radius: 22px 22px 0 0;
+      padding: 16px;
+      box-shadow: 0 -16px 40px rgba(0,0,0,0.4);
+    }
+    .pic-drawer.open { display: flex; }
+    .pic-stage {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: var(--bg);
+      border-radius: 14px;
+      overflow: hidden;
+      margin-top: 10px;
+    }
+    .pic-stage img { max-width: 100%; max-height: 100%; object-fit: contain; transition: filter 0.2s ease; }
+
+    /* Modal */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 90;
+      background: rgba(0,0,0,0.65);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 18px;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal-box {
+      width: 100%;
+      max-width: 680px;
+      background: var(--surface);
+      color: var(--ink);
+      border-radius: 20px;
+      padding: 22px;
+      border: 1px solid var(--border);
+    }
+    .course-frame-wrap {
+      margin-top: 12px;
+      border-radius: 14px;
+      overflow: hidden;
+      border: 1px solid var(--border);
+      height: 360px;
+      background: var(--bg);
+    }
+    .course-frame-wrap iframe { width: 100%; height: 100%; border: 0; }
+
+    footer {
+      background: var(--header);
+      color: #d4d4d8;
+      padding: 18px 20px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      font-size: 13px;
+      text-align: center;
+    }
+    .social-icons { display: flex; align-items: center; gap: 16px; }
+    .social-icons a {
+      color: #ff8533;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 36px;
+      height: 36px;
+      border-radius: 999px;
+      background: rgba(255,255,255,0.06);
+      text-decoration: none;
+      transition: transform 0.15s ease, background 0.15s ease;
+    }
+    .social-icons a:hover { transform: translateY(-2px); background: rgba(236,89,0,0.22); }
+
+    #printSheet { display: none; }
+    @media print {
+      body * { visibility: hidden !important; }
+      #printSheet, #printSheet * { visibility: visible !important; }
+      #printSheet {
+        display: block !important;
+        position: fixed;
+        inset: 0;
+        background: #fff;
+        color: #111;
+        padding: 28px;
+        font-family: "Noto Sans Bengali", Georgia, serif;
+        line-height: 1.8;
+        white-space: pre-wrap;
+      }
+    }
+
+    @media (max-width: 900px) {
+      .workspace { grid-template-columns: 1fr; }
+      .reader-card { font-size: 17px; padding: 18px; }
+    }
+  </style>
+</head>
+<body>
+  <div id="printSheet"></div>
+
+  <!-- Meteor Landing & Approval Gate -->
+  <section class="gate-screen" id="gateScreen">
+    <div class="meteor"></div><div class="meteor"></div><div class="meteor"></div>
+    <div class="gate-card">
+      <div class="pill-badge">✦ PROMIT LITERATURE STUDIO</div>
+      <h1>Enter the Archive</h1>
+      <p>Curated PDF &amp; board reading, tap-to-translate popups, and Bengali-safe PDF study sheets.</p>
+
+      <div class="form-step active" id="stepIntro">
+        <button class="btn-go" id="goBtn">Go</button>
+      </div>
+
+      <form class="form-step" id="stepAuth">
+        <div class="field">
+          <label for="userName">Your Name</label>
+          <input id="userName" type="text" required placeholder="e.g. Promit Hasan" />
+        </div>
+        <div class="field">
+          <label for="userEmail">Email Address</label>
+          <input id="userEmail" type="email" required placeholder="you@example.com" />
+        </div>
+        <div class="field">
+          <label for="userRole">Who are you?</label>
+          <select id="userRole">
+            <option value="Student">Student</option>
+            <option value="Reader">Reader</option>
+            <option value="Researcher">Researcher</option>
+          </select>
+        </div>
+        <button class="btn-go" type="submit">Request / Check Access</button>
+        <div class="wait-box" id="waitBox"></div>
+      </form>
+    </div>
+  </section>
+
+  <!-- Header -->
+  <header>
+    <div class="brand"><span>✦</span> Promit</div>
+    <div class="nav-right">
+      <label class="nav-btn" for="pdfInput">PDF</label>
+      <button class="nav-btn" id="themeBtn" type="button">Dark</button>
+      <button class="nav-btn" id="translateLineBtn" type="button">Translate Line</button>
+      <button class="nav-btn" id="filterLiftBtn" type="button" data-state="light" title="Light / Lift Off" aria-label="Light / Lift Off">💡</button>
+      <button class="nav-btn primary" id="courseBtn" type="button">Premium Course</button>
+    </div>
+  </header>
+
+  <!-- Studio -->
+  <main class="app-shell" id="appShell">
+    <div class="toolbar">
+      <input id="pdfInput" type="file" accept="application/pdf" multiple hidden />
+      <button class="tool-btn" id="prevBtn" type="button">◀ Prev</button>
+      <button class="tool-btn" id="nextBtn" type="button">Next ▶</button>
+      <button class="tool-btn" id="removeDeckBtn" type="button">Remove</button>
+      <span class="deck-status" id="deckStatus">Item 1 of 1</span>
+      <button class="tool-btn" id="undoBtn" type="button">Undo</button>
+      <button class="tool-btn" id="clearMarksBtn" type="button">Clear Marks</button>
+      <button class="tool-btn active" id="exportMarkedPdfBtn" type="button">Export Marked PDF</button>
+    </div>
+
+    <div class="controls">
+      <div class="color-dots" id="colorDots"></div>
+      <button class="tool-btn" id="fontDown" type="button">A-</button>
+      <button class="tool-btn" id="fontUp" type="button">A+</button>
+      <button class="tool-btn active" data-mode="highlight" type="button">Highlight</button>
+      <button class="tool-btn" data-mode="underline" type="button">Red Underline</button>
+      <button class="tool-btn" id="openLookupBtn" type="button">Search / Translate</button>
+    </div>
+
+    <div class="workspace">
+      <article class="reader-card" id="reader" aria-label="Reading Stage"></article>
+
+      <aside class="side-stack">
+        <section class="side-card">
+          <div style="display:flex; align-items:center; justify-content:space-between; gap:8px;">
+            <strong>Saved Vocabulary</strong>
+            <button class="tool-btn" id="exportVocabPdfBtn" type="button">Vocab PDF</button>
+          </div>
+          <div class="vocab-list" id="vocabList"></div>
+        </section>
+      </aside>
+    </div>
+
+    <footer>
+      <div class="social-icons" aria-label="Social Links">
+        <a href="https://www.facebook.com/faisalmahmudpromit" target="_blank" rel="noopener" aria-label="Facebook" title="Facebook">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor"><path d="M13.5 22v-8.2h2.8l.4-3.2h-3.2V8.5c0-.9.3-1.6 1.6-1.6h1.7V4c-.3 0-1.3-.1-2.5-.1-2.5 0-4.1 1.5-4.1 4.3v2.4H8v3.2h2.7V22h2.8z"/></svg>
+        </a>
+        <a href="https://www.instagram.com/promitrahman/" target="_blank" rel="noopener" aria-label="Instagram" title="Instagram">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor"><path d="M7.8 2h8.4A5.8 5.8 0 0 1 22 7.8v8.4a5.8 5.8 0 0 1-5.8 5.8H7.8A5.8 5.8 0 0 1 2 16.2V7.8A5.8 5.8 0 0 1 7.8 2zm8.2 2H8a4 4 0 0 0-4 4v8a4 4 0 0 0 4 4h8a4 4 0 0 0 4-4V8a4 4 0 0 0-4-4zm-4 3.5A4.5 4.5 0 1 1 7.5 12 4.5 4.5 0 0 1 12 7.5zm0 2A2.5 2.5 0 1 0 14.5 12 2.5 2.5 0 0 0 12 9.5zm4.8-3.3a1.1 1.1 0 1 1-1.1 1.1 1.1 1.1 0 0 1 1.1-1.1z"/></svg>
+        </a>
+        <a href="https://www.youtube.com/channel/UClO93Tgk7TYijQ1DuMUfwjA" target="_blank" rel="noopener" aria-label="YouTube" title="YouTube">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor"><path d="M21.6 7.2a3 3 0 0 0-2.1-2.1C17.6 4.6 12 4.6 12 4.6s-5.6 0-7.5.5A3 3 0 0 0 2.4 7.2 31.4 31.4 0 0 0 2 12a31.4 31.4 0 0 0 .4 4.8 3 3 0 0 0 2.1 2.1c1.9.5 7.5.5 7.5.5s5.6 0 7.5-.5a3 3 0 0 0 2.1-2.1A31.4 31.4 0 0 0 22 12a31.4 31.4 0 0 0-.4-4.8zM10 15.2V8.8l5.5 3.2-5.5 3.2z"/></svg>
+        </a>
+      </div>
+      <div>All rights reserved. Developed by Promit.</div>
+    </footer>
+  </main>
+
+  <!-- Mobile/Desktop Selection Pill (appears while dragging handles) -->
+  <div class="sel-pill" id="selPill" role="toolbar" aria-label="Selection Actions">
+    <button type="button" id="pillMarkBtn">Mark</button>
+    <button type="button" id="pillTranslateBtn">Translate</button>
+    <button type="button" id="pillVocabBtn">Vocab</button>
+  </div>
+
+  <!-- Board Long-Press / Context Action Bar -->
+  <div class="board-action-bar" id="boardActionBar" role="menu">
+    <button type="button" id="actPaste">Paste</button>
+    <button type="button" id="actCopy">Copy</button>
+    <button type="button" id="actSelectAll">Select All</button>
+    <button type="button" id="actPdf">Add PDF</button>
+  </div>
+
+  <!-- Vocab / Translation Popup -->
+  <div class="vocab-popup" id="vocabPopup">
+    <div class="popup-top">
+      <strong id="popupTitle">Meaning</strong>
+      <div style="display:flex; gap:6px;">
+        <button class="icon-btn" id="openPicBtn" type="button">See Picture</button>
+        <button class="icon-btn" id="popupPdfBtn" type="button">PDF</button>
+        <button class="icon-btn" id="closePopupBtn" type="button">✕</button>
+      </div>
+    </div>
+    <div class="lookup-row">
+      <input id="popupSearchInput" class="lookup-input" type="text" placeholder="Type word or sentence to translate..." />
+      <button class="icon-btn" id="popupSearchBtn" type="button">Go</button>
+    </div>
+    <div id="popupBody" style="font-size:14px; line-height:1.6;"></div>
+  </div>
+
+  <!-- See Picture Half-Screen Drawer -->
+  <div class="pic-drawer" id="picDrawer">
+    <div class="popup-top">
+      <strong>See Picture (Wikipedia)</strong>
+      <button class="icon-btn" id="closePicBtn" type="button">✕</button>
+    </div>
+    <div style="display:flex; flex-wrap:wrap; gap:8px; align-items:center;">
+      <input id="picSearchInput" type="text" placeholder="Type word to search image..." style="flex:1; min-width:160px; padding:8px 12px; border-radius:10px; border:1px solid var(--border); background:var(--bg); color:var(--ink);" />
+      <button class="icon-btn" id="picSearchBtn" type="button">Search</button>
+      <button class="icon-btn" data-tint="none" type="button">Normal</button>
+      <button class="icon-btn" data-tint="grayscale(1) contrast(1.4)" type="button">Mono</button>
+      <button class="icon-btn" data-tint="sepia(1) hue-rotate(-25deg) saturate(2)" type="button">Amber</button>
+      <button class="icon-btn" data-tint="invert(1) hue-rotate(180deg)" type="button">Invert</button>
+    </div>
+    <div class="pic-stage" id="picStage">
+      <span style="color:var(--muted); font-size:13px;">Tap "See Picture" on a word or type one above.</span>
+    </div>
+  </div>
+
+  <!-- Premium Course Modal -->
+  <div class="modal-backdrop" id="courseModal">
+    <div class="modal-box">
+      <div class="popup-top">
+        <strong>Premium Course</strong>
+        <div style="display:flex; gap:8px; align-items:center;">
+          <a class="nav-btn primary" id="courseExternalLink" href="https://t.me" target="_blank" rel="noopener">Open Course Site</a>
+          <button class="icon-btn" id="closeCourseBtn" type="button">✕</button>
+        </div>
+      </div>
+      <p style="font-size:14px; line-height:1.6; color:var(--muted); margin:0;">
+        Structured English Honours &amp; grammar cohorts, annotated PDFs, and live critique sessions by Promit.
+      </p>
+      <div class="course-frame-wrap">
+        <iframe id="courseFrame" title="Premium Course Embed" loading="lazy"></iframe>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const CONFIG = {
+      APPS_SCRIPT_URL: "https://script.google.com/macros/s/AKfycbyb_Bb2Fv_CzCLT6ABmQ8iNO_E0wkJRuDHJdQoMw1k3ddPg08H_Pn-8r3VsLr7t1ZWI/exec",
+      COURSE_URL: "https://t.me",
+      DEMO_AUTO_APPROVE: false
+    };
+
+    // Gate & re-verification
+    const gateScreen = document.getElementById("gateScreen");
+    const appShell = document.getElementById("appShell");
+    const stepIntro = document.getElementById("stepIntro");
+    const stepAuth = document.getElementById("stepAuth");
+    const waitBox = document.getElementById("waitBox");
+
+    document.getElementById("goBtn").addEventListener("click", () => {
+      stepIntro.classList.remove("active");
+      stepAuth.classList.add("active");
+    });
+
+    function lockApp(msg) {
+      appShell.classList.remove("active");
+      gateScreen.classList.remove("hidden");
+      stepIntro.classList.remove("active");
+      stepAuth.classList.add("active");
+      if (msg) { waitBox.className = "wait-box show"; waitBox.textContent = msg; }
+    }
+
+    function unlockApp() {
+      gateScreen.classList.add("hidden");
+      appShell.classList.add("active");
+    }
+
+    async function checkApproval(email) {
+      if (CONFIG.DEMO_AUTO_APPROVE) return "Approved";
+      if (!CONFIG.APPS_SCRIPT_URL.startsWith("http")) return "Pending";
+      const res = await fetch(`${CONFIG.APPS_SCRIPT_URL}?email=${encodeURIComponent(email)}&t=${Date.now()}`);
+      const data = await res.json();
+      return data.status || "Pending";
+    }
+
+    const savedUser = JSON.parse(localStorage.getItem("promit_user") || "null");
+    if (savedUser?.email) {
+      document.getElementById("userName").value = savedUser.name || "";
+      document.getElementById("userEmail").value = savedUser.email || "";
+      document.getElementById("userRole").value = savedUser.role || "Student";
+      stepIntro.classList.remove("active");
+      stepAuth.classList.add("active");
+      checkApproval(savedUser.email)
+        .then(status => status === "Approved" ? unlockApp() : lockApp("Wait 24 hours for Promit to accept you."))
+        .catch(() => lockApp("Wait 24 hours for Promit to accept you."));
+    }
+
+    stepAuth.addEventListener("submit", async e => {
+      e.preventDefault();
+      const name = document.getElementById("userName").value.trim();
+      const email = document.getElementById("userEmail").value.trim().toLowerCase();
+      const role = document.getElementById("userRole").value;
+      localStorage.setItem("promit_user", JSON.stringify({ name, email, role }));
+      waitBox.className = "wait-box show";
+      waitBox.textContent = "Checking your request...";
+      try {
+        if (CONFIG.DEMO_AUTO_APPROVE) return unlockApp();
+        if (CONFIG.APPS_SCRIPT_URL.startsWith("http")) {
+          await fetch(CONFIG.APPS_SCRIPT_URL, { method: "POST", mode: "no-cors", body: JSON.stringify({ name, email, role }) });
+          await new Promise(r => setTimeout(r, 900));
+          const status = await checkApproval(email);
+          if (status === "Approved") return unlockApp();
+        }
+        waitBox.textContent = "Wait 24 hours for Promit to accept you.";
+      } catch {
+        waitBox.textContent = "Wait 24 hours for Promit to accept you.";
+      }
+    });
+
+    // Deck & study state
+    const COLORS = [
+      { name: "Ink", hex: "" },
+      { name: "Rust", hex: "#8b4a38" },
+      { name: "Green", hex: "#1e6b3b" },
+      { name: "Blue", hex: "#1d4ed8" },
+      { name: "Cream", hex: "#f4f4f5" }
+    ];
+    let mode = "highlight";
+    let fontSize = 19;
+    let currentColor = "";
+    let currentPopupData = null;
+    let savedRange = null;
+    let savedSelectionText = "";
+    const undoStack = [];
+    const vocabCache = JSON.parse(localStorage.getItem("promit_vocab_cache") || "{}");
+    const vocabEntries = [];
+
+    function reflowText(raw) {
+      return raw.trim().split(/\n\s*\n/).map(p => p.split(/\r?\n/).map(s => s.trim()).filter(Boolean).join(" ")).join("\n\n");
+    }
+
+    const deck = [{
+      title: "Welcome Note",
+      html: "<p>Drag across any sentence on mobile or desktop, then tap <strong>Mark</strong> (or <strong>Translate</strong>) on the floating bar. Tap a single word to look up vocabulary, or long-press to paste text / add PDF.</p>",
+      color: ""
+    }];
+    let deckIndex = 0;
+
+    const reader = document.getElementById("reader");
+    const deckStatus = document.getElementById("deckStatus");
+
+    function applyBoardInk() {
+      if (currentColor) reader.style.color = currentColor;
+      else reader.style.removeProperty("color");
+    }
+
+    function saveCurrentDeckItem() {
+      if (!deck[deckIndex]) return;
+      deck[deckIndex].html = reader.innerHTML;
+      deck[deckIndex].color = currentColor;
+    }
+
+    function loadDeckItem(idx) {
+      if (!deck.length) {
+        deck.push({ title: "Blank Stage", html: "<p>Long-press to paste text or upload a PDF.</p>", color: "" });
+        idx = 0;
+      }
+      deckIndex = Math.max(0, Math.min(deck.length - 1, idx));
+      const item = deck[deckIndex];
+      reader.innerHTML = item.html;
+      currentColor = item.color || "";
+      applyBoardInk();
+      undoStack.length = 0;
+      deckStatus.textContent = `Item ${deckIndex + 1} of ${deck.length} • ${item.title}`;
+    }
+
+    function addTextItemToDeck(title, rawText) {
+      saveCurrentDeckItem();
+      const cleaned = reflowText(rawText);
+      const safe = cleaned.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+      const html = safe.split(/\n{2,}/).map(p => `<p>${p.replace(/\n/g, "<br>")}</p>`).join("");
+      deck.push({ title, html, color: currentColor });
+      loadDeckItem(deck.length - 1);
+    }
+
+    loadDeckItem(0);
+
+    document.getElementById("prevBtn").addEventListener("click", () => { saveCurrentDeckItem(); loadDeckItem(deckIndex - 1); });
+    document.getElementById("nextBtn").addEventListener("click", () => { saveCurrentDeckItem(); loadDeckItem(deckIndex + 1); });
+    document.getElementById("removeDeckBtn").addEventListener("click", () => {
+      if (deck.length <= 1) { deck[0].html = "<p>Cleared.</p>"; return loadDeckItem(0); }
+      deck.splice(deckIndex, 1);
+      loadDeckItem(deckIndex);
+    });
+
+    const colorDots = document.getElementById("colorDots");
+    COLORS.forEach((c, idx) => {
+      const dot = document.createElement("button");
+      dot.className = "color-dot" + (idx === 0 ? " active" : "");
+      dot.style.background = c.hex || (document.body.classList.contains("dark") ? "#f4f4f6" : "#18181b");
+      dot.title = c.name;
+      dot.addEventListener("click", () => {
+        document.querySelectorAll(".color-dot").forEach(el => el.classList.remove("active"));
+        dot.classList.add("active");
+        currentColor = c.hex;
+        applyBoardInk();
+      });
+      colorDots.appendChild(dot);
+    });
+
+    document.querySelectorAll("[data-mode]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll("[data-mode]").forEach(b => b.classList.remove("active"));
+        btn.classList.add("active");
+        mode = btn.dataset.mode;
+      });
+    });
+
+    document.getElementById("themeBtn").addEventListener("click", e => {
+      document.body.classList.toggle("dark");
+      e.target.textContent = document.body.classList.contains("dark") ? "Light" : "Dark";
+      if (!currentColor && colorDots.firstElementChild) {
+        colorDots.firstElementChild.style.background = document.body.classList.contains("dark") ? "#f4f4f6" : "#18181b";
+      }
+    });
+    document.getElementById("fontDown").addEventListener("click", () => { fontSize = Math.max(14, fontSize - 2); reader.style.fontSize = fontSize + "px"; });
+    document.getElementById("fontUp").addEventListener("click", () => { fontSize = Math.min(36, fontSize + 2); reader.style.fontSize = fontSize + "px"; });
+
+    const filterLiftBtn = document.getElementById("filterLiftBtn");
+    filterLiftBtn.addEventListener("click", () => {
+      const lifted = filterLiftBtn.dataset.state === "lift";
+      filterLiftBtn.dataset.state = lifted ? "light" : "lift";
+      filterLiftBtn.textContent = lifted ? "💡" : "🔆";
+      reader.classList.toggle("filter-lifted", !lifted);
+    });
+
+    const courseModal = document.getElementById("courseModal");
+    const courseFrame = document.getElementById("courseFrame");
+    document.getElementById("courseExternalLink").href = CONFIG.COURSE_URL;
+    document.getElementById("courseBtn").addEventListener("click", () => {
+      if (!courseFrame.src) courseFrame.src = CONFIG.COURSE_URL;
+      courseModal.classList.add("open");
+    });
+    document.getElementById("closeCourseBtn").addEventListener("click", () => courseModal.classList.remove("open"));
+
+    function pushUndo() { undoStack.push(reader.innerHTML); if (undoStack.length > 35) undoStack.shift(); }
+    document.getElementById("undoBtn").addEventListener("click", () => { if (undoStack.length) reader.innerHTML = undoStack.pop(); });
+    document.getElementById("clearMarksBtn").addEventListener("click", () => {
+      pushUndo();
+      reader.querySelectorAll("mark.hl").forEach(m => m.replaceWith(...m.childNodes));
+      reader.querySelectorAll("span.ul").forEach(s => s.replaceWith(...s.childNodes));
+    });
+
+    // Long-press / context menu on Main Board
+    const actionBar = document.getElementById("boardActionBar");
+    let pressTimer = null;
+    function openActionBar(x, y) {
+      actionBar.style.left = `${Math.max(12, Math.min(x, window.innerWidth - 260))}px`;
+      actionBar.style.top = `${Math.max(12, y - 48)}px`;
+      actionBar.classList.add("open");
+    }
+    reader.addEventListener("pointerdown", e => {
+      if (e.pointerType === "mouse" && e.button === 2) return;
+      pressTimer = setTimeout(() => openActionBar(e.clientX, e.clientY), 560);
+    });
+    ["pointerup", "pointercancel", "pointermove"].forEach(evt => reader.addEventListener(evt, () => clearTimeout(pressTimer)));
+    reader.addEventListener("contextmenu", e => { e.preventDefault(); openActionBar(e.clientX, e.clientY); });
+    document.addEventListener("pointerdown", e => {
+      if (!e.target.closest("#boardActionBar") && !e.target.closest("#reader")) actionBar.classList.remove("open");
+    });
+    document.getElementById("actSelectAll").addEventListener("click", () => {
+      const range = document.createRange();
+      range.selectNodeContents(reader);
+      const sel = window.getSelection();
+      sel.removeAllRanges();
+      sel.addRange(range);
+      actionBar.classList.remove("open");
+    });
+    document.getElementById("actCopy").addEventListener("click", async () => {
+      const text = window.getSelection()?.toString() || reader.innerText;
+      try { await navigator.clipboard.writeText(text); } catch {}
+      actionBar.classList.remove("open");
+    });
+    document.getElementById("actPaste").addEventListener("click", async () => {
+      actionBar.classList.remove("open");
+      try {
+        const txt = await navigator.clipboard.readText();
+        if (txt?.trim()) { addTextItemToDeck(`Pasted #${deck.length + 1}`, txt); return; }
+      } catch {}
+      reader.setAttribute("contenteditable", "true");
+      reader.focus();
+    });
+    reader.addEventListener("paste", e => {
+      const txt = (e.clipboardData || window.clipboardData).getData("text");
+      if (txt?.trim()) { e.preventDefault(); addTextItemToDeck(`Pasted #${deck.length + 1}`, txt); }
+      if (reader.getAttribute("contenteditable") === "true") reader.removeAttribute("contenteditable");
+    });
+    document.getElementById("actPdf").addEventListener("click", () => {
+      actionBar.classList.remove("open");
+      document.getElementById("pdfInput").click();
+    });
+
+    // PDF upload
+    if (window.pdfjsLib) {
+      pdfjsLib.GlobalWorkerOptions.workerSrc = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
+    }
+    document.getElementById("pdfInput").addEventListener("change", async e => {
+      for (const file of Array.from(e.target.files || [])) {
+        if (file.type !== "application/pdf") continue;
+        const buf = await file.arrayBuffer();
+        const pdf = await pdfjsLib.getDocument({ data: buf }).promise;
+        const chunks = [];
+        for (let i = 1; i <= pdf.numPages; i++) {
+          const page = await pdf.getPage(i);
+          const content = await page.getTextContent();
+          chunks.push(content.items.map(it => it.str).join(" "));
+        }
+        addTextItemToDeck(file.name, chunks.join("\n\n"));
+      }
+      e.target.value = "";
+    });
+
+    // Dictionary + Bengali translation + cache
+    function looksLikeTransliteration(word, bn) {
+      const w = word.toLowerCase().replace(/[^a-z]/g, "");
+      const b = bn.trim();
+      return Boolean(w && b && !b.includes(" ") && !b.includes(",") && b.endsWith("্ক") && b.length <= w.length + 3);
+    }
+
+    async function fetchMeaning(query, isSentence) {
+      const clean = query.trim();
+      const key = `${isSentence ? "s" : "w"}:${clean.toLowerCase()}`;
+      if (vocabCache[key]) return vocabCache[key];
+
+      const q = encodeURIComponent(clean);
+      let bn = "";
+      try {
+        const r = await fetch(`https://translate.googleapis.com/translate_a/single?client=gtx&sl=en&tl=bn&dt=t&dt=bd&q=${q}`);
+        const d = await r.json();
+        const senses = [];
+        if (!isSentence && Array.isArray(d?.[1])) {
+          d[1].forEach(entry => (entry?.[1] || []).forEach(m => {
+            if (!looksLikeTransliteration(clean, m) && !senses.includes(m)) senses.push(m);
+          }));
+        }
+        const primary = (d?.[0] || []).map(x => x[0]).join("").trim();
+        bn = senses.length ? senses.slice(0, 5).join(", ") : primary;
+      } catch {}
+
+      let defs = [];
+      if (!isSentence) {
+        try {
+          const r = await fetch(`https://api.dictionaryapi.dev/api/v2/entries/en/${encodeURIComponent(clean.toLowerCase())}`);
+          const d = await r.json();
+          defs = (d?.[0]?.meanings || []).slice(0, 2).map(m => `[${m.partOfSpeech}] ${m.definitions?.[0]?.definition || ""}`);
+        } catch {}
+      }
+
+      const result = { query: clean, bn: bn || "(Unavailable)", defs, isSentence };
+      vocabCache[key] = result;
+      try { localStorage.setItem("promit_vocab_cache", JSON.stringify(vocabCache)); } catch {}
+      return result;
+    }
+
+    const vocabPopup = document.getElementById("vocabPopup");
+    const popupSearchInput = document.getElementById("popupSearchInput");
+
+    function showPopup(data, isSentence, recordVocab = true) {
+      currentPopupData = data;
+      const isMobile = window.innerWidth <= 768;
+      vocabPopup.className = "vocab-popup open " + (isSentence && isMobile ? "sentence-mode" : "word-mode");
+      document.getElementById("popupTitle").textContent = isSentence ? "Sentence Translation" : data.query;
+      popupSearchInput.value = data.query || "";
+      document.getElementById("popupBody").innerHTML = `
+        <div style="font-weight:700; color:#1e6b3b; margin-bottom:6px;">${data.bn}</div>
+        ${data.defs.map(d => `<div style="color:var(--muted); font-size:13px;">${d}</div>`).join("")}
+      `;
+      if (recordVocab) {
+        vocabEntries.unshift(data);
+        renderVocabList();
+      }
+    }
+
+    function renderVocabList() {
+      document.getElementById("vocabList").innerHTML = vocabEntries.slice(0, 30).map(v => `
+        <div class="vocab-item">
+          <div style="font-weight:700;">${v.query}</div>
+          <div style="font-size:13px; color:#1e6b3b;">${v.bn}</div>
+        </div>
+      `).join("");
+    }
+
+    async function lookupAndShow(query, isSentence) {
+      const clean = query.trim();
+      if (!clean) return;
+      popupSearchInput.value = clean;
+      vocabPopup.className = "vocab-popup open " + (isSentence && window.innerWidth <= 768 ? "sentence-mode" : "word-mode");
+      document.getElementById("popupTitle").textContent = isSentence ? "Sentence Translation" : clean;
+      document.getElementById("popupBody").innerHTML = `<span style="color:var(--muted); font-size:13px;">Looking up...</span>`;
+      const data = await fetchMeaning(clean, isSentence);
+      showPopup(data, isSentence, true);
+    }
+
+    async function runPopupSearch() {
+      const q = popupSearchInput.value.trim();
+      if (!q) return;
+      await lookupAndShow(q, q.includes(" "));
+    }
+
+    document.getElementById("openLookupBtn").addEventListener("click", () => {
+      vocabPopup.className = "vocab-popup open word-mode";
+      popupSearchInput.focus();
+    });
+    document.getElementById("popupSearchBtn").addEventListener("click", runPopupSearch);
+    popupSearchInput.addEventListener("keydown", e => { if (e.key === "Enter") runPopupSearch(); });
+
+    // Mobile-safe selection pill + multi-node marking
+    const selPill = document.getElementById("selPill");
+    let selTimer = null;
+
+    function wrapRangeSafe(range, tagName, className) {
+      const wrapper = document.createElement(tagName);
+      wrapper.className = className;
+      try {
+        range.surroundContents(wrapper);
+        return true;
+      } catch {
+        const frag = range.extractContents();
+        wrapper.appendChild(frag);
+        range.insertNode(wrapper);
+        return true;
+      }
+    }
+
+    function applyMarkToRange(range) {
+      if (!range) return;
+      pushUndo();
+      if (mode === "underline") wrapRangeSafe(range, "span", "ul");
+      else wrapRangeSafe(range, "mark", "hl");
+    }
+
+    function positionSelPill(range) {
+      const rect = range.getBoundingClientRect();
+      if (!rect || (!rect.width && !rect.height)) return;
+      const top = Math.max(66, rect.top - 48);
+      const left = Math.max(12, Math.min(rect.left + rect.width / 2 - 110, window.innerWidth - 236));
+      selPill.style.top = `${top}px`;
+      selPill.style.left = `${left}px`;
+      selPill.classList.add("open");
+    }
+
+    document.addEventListener("selectionchange", () => {
+      clearTimeout(selTimer);
+      selTimer = setTimeout(() => {
+        const sel = window.getSelection();
+        if (!sel || !sel.rangeCount || sel.isCollapsed) {
+          selPill.classList.remove("open");
+          return;
+        }
+        const range = sel.getRangeAt(0);
+        if (!reader.contains(range.commonAncestorContainer)) {
+          selPill.classList.remove("open");
+          return;
+        }
+        const text = sel.toString().trim();
+        if (!text) return;
+        savedRange = range.cloneRange();
+        savedSelectionText = text;
+        positionSelPill(range);
+      }, 140);
+    });
+
+    document.getElementById("pillMarkBtn").addEventListener("click", () => {
+      if (!savedRange) return;
+      applyMarkToRange(savedRange);
+      window.getSelection()?.removeAllRanges();
+      selPill.classList.remove("open");
+    });
+
+    document.getElementById("pillTranslateBtn").addEventListener("click", async () => {
+      const line = savedSelectionText || window.getSelection()?.toString().trim();
+      selPill.classList.remove("open");
+      if (line) await lookupAndShow(line, true);
+    });
+
+    document.getElementById("pillVocabBtn").addEventListener("click", async () => {
+      const word = (savedSelectionText || window.getSelection()?.toString().trim() || "").split(/\s+/)[0];
+      selPill.classList.remove("open");
+      if (word) await lookupAndShow(word, false);
+    });
+
+    document.getElementById("translateLineBtn").addEventListener("click", async () => {
+      const live = window.getSelection()?.toString().trim();
+      const line = live || savedSelectionText;
+      if (line) await lookupAndShow(line, true);
+      else {
+        vocabPopup.className = "vocab-popup open sentence-mode";
+        popupSearchInput.focus();
+      }
+    });
+
+    // Single tap word lookup (when not sweeping)
+    reader.addEventListener("click", async e => {
+      if (window.getSelection()?.toString().trim()) return;
+      let range = null;
+      if (document.caretRangeFromPoint) range = document.caretRangeFromPoint(e.clientX, e.clientY);
+      else if (document.caretPositionFromPoint) {
+        const pos = document.caretPositionFromPoint(e.clientX, e.clientY);
+        if (pos) { range = document.createRange(); range.setStart(pos.offsetNode, pos.offset); range.collapse(true); }
+      }
+      const node = range?.startContainer;
+      if (!node || node.nodeType !== Node.TEXT_NODE) return;
+      const text = node.textContent || "";
+      let s = range.startOffset, end = range.startOffset;
+      while (s > 0 && /[A-Za-z'-]/.test(text[s - 1])) s--;
+      while (end < text.length && /[A-Za-z'-]/.test(text[end])) end++;
+      const word = text.slice(s, end).replace(/^['-]+|['-]+$/g, "");
+      if (word) await lookupAndShow(word, false);
+    });
+
+    document.getElementById("closePopupBtn").addEventListener("click", () => vocabPopup.classList.remove("open"));
+
+    // See Picture (Wikipedia + editable search)
+    const picDrawer = document.getElementById("picDrawer");
+    const picSearchInput = document.getElementById("picSearchInput");
+    const picStage = document.getElementById("picStage");
+
+    async function loadWikiPicture(term) {
+      const clean = term.trim();
+      if (!clean) return;
+      picSearchInput.value = clean;
+      picStage.innerHTML = `<span style="color:var(--muted); font-size:13px;">Searching Wikipedia...</span>`;
+      try {
+        const res = await fetch(`https://en.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(clean)}`);
+        const data = await res.json();
+        const imgUrl = data?.thumbnail?.source || data?.originalimage?.source;
+        picStage.innerHTML = imgUrl
+          ? `<img id="wikiImg" src="${imgUrl}" alt="${clean}" />`
+          : `<span style="color:var(--muted); font-size:13px;">No Wikipedia image found for "${clean}".</span>`;
+      } catch {
+        picStage.innerHTML = `<span style="color:var(--muted); font-size:13px;">Could not load image right now.</span>`;
+      }
+    }
+
+    document.getElementById("openPicBtn").addEventListener("click", () => {
+      picDrawer.classList.add("open");
+      const seed = (currentPopupData?.query || popupSearchInput.value || "").split(" ")[0];
+      if (seed) loadWikiPicture(seed);
+      else picSearchInput.focus();
+    });
+    document.getElementById("closePicBtn").addEventListener("click", () => picDrawer.classList.remove("open"));
+    document.getElementById("picSearchBtn").addEventListener("click", () => loadWikiPicture(picSearchInput.value));
+    picSearchInput.addEventListener("keydown", e => { if (e.key === "Enter") loadWikiPicture(picSearchInput.value); });
+    document.querySelectorAll("[data-tint]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        const img = document.getElementById("wikiImg");
+        if (img) img.style.filter = btn.dataset.tint;
+      });
+    });
+
+    // Bengali-safe PDF export
+    function exportBengaliSafePdf(title, bodyText) {
+      const hasBengali = /[\u0980-\u09FF]/.test(bodyText);
+      if (hasBengali) {
+        const sheet = document.getElementById("printSheet");
+        sheet.textContent = `${title}\n${"=".repeat(40)}\n\n${bodyText}`;
+        window.print();
+        return;
+      }
+      const { jsPDF } = window.jspdf;
+      const doc = new jsPDF({ unit: "pt", format: "a4" });
+      let y = 54;
+      doc.setFontSize(12);
+      doc.splitTextToSize(`${title}\n\n${bodyText}`, 500).forEach(line => {
+        if (y > 770) { doc.addPage(); y = 54; }
+        doc.text(line, 48, y);
+        y += 18;
+      });
+      doc.save("Promit_Study_Sheet.pdf");
+    }
+
+    document.getElementById("exportMarkedPdfBtn").addEventListener("click", () => {
+      const text = reader.innerText.trim();
+      if (text) exportBengaliSafePdf(`Promit — ${deck[deckIndex]?.title || "Marked Notes"}`, text);
+    });
+    document.getElementById("exportVocabPdfBtn").addEventListener("click", () => {
+      if (!vocabEntries.length) return;
+      const lines = vocabEntries.map((v, i) => `${i + 1}. ${v.query} — ${v.bn}${v.defs.length ? "\n   " + v.defs.join(" | ") : ""}`).join("\n\n");
+      exportBengaliSafePdf("Promit — Vocabulary Sheet", lines);
+    });
+    document.getElementById("popupPdfBtn").addEventListener("click", () => {
+      if (!currentPopupData) return;
+      exportBengaliSafePdf(currentPopupData.query, `Bengali: ${currentPopupData.bn}\n${currentPopupData.defs.join("\n")}`);
+    });
+  </script>
+</body>
+</html>
