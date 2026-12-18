@@ -25,13 +25,13 @@
       --radius: 16px;
     }
     body.dark {
-      --bg: #111114;
-      --surface: #18181d;
-      --panel: #222229;
+      --bg: #0c0c0f;
+      --surface: #141419;
+      --panel: #1d1d24;
       --ink: #f4f4f6;
       --muted: #a1a1aa;
-      --border: #32323c;
-      --header: #0b0b0d;
+      --border: #2e2e38;
+      --header: #08080a;
     }
     * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
     html, body {
@@ -81,7 +81,7 @@
       z-index: 2;
       width: 100%;
       max-width: 440px;
-      background: rgba(24, 24, 28, 0.9);
+      background: rgba(24, 24, 28, 0.92);
       backdrop-filter: blur(14px);
       border: 1px solid rgba(255,255,255,0.12);
       border-radius: 24px;
@@ -229,6 +229,7 @@
     .reader-card {
       position: relative;
       background: var(--surface);
+      color: var(--ink);
       border: 1px solid var(--border);
       border-radius: var(--radius);
       padding: 24px;
@@ -239,13 +240,17 @@
       overflow-wrap: anywhere;
       user-select: text;
       -webkit-user-select: text;
-      transition: filter 0.2s ease, opacity 0.2s ease;
+      touch-action: manipulation;
+      transition: filter 0.2s ease, background 0.2s ease, color 0.2s ease;
     }
     .reader-card.filter-lifted {
-      filter: contrast(1.06) brightness(1.03);
+      filter: contrast(1.14) saturate(1.15);
+    }
+    body.dark .reader-card.filter-lifted {
+      filter: brightness(0.86) contrast(1.22);
     }
     .reader-card mark.hl { background: var(--hl); color: #18181b; padding: 1px 2px; border-radius: 3px; }
-    .reader-card span.ul { text-decoration: underline; text-decoration-color: var(--ul); text-decoration-thickness: 2px; }
+    .reader-card span.ul { text-decoration: underline; text-decoration-color: var(--ul); text-decoration-thickness: 2.5px; color: var(--ul); }
 
     .board-action-bar {
       position: fixed;
@@ -295,6 +300,7 @@
       z-index: 60;
       display: none;
       background: var(--surface);
+      color: var(--ink);
       border: 1px solid var(--border);
       box-shadow: 0 18px 45px rgba(0,0,0,0.35);
       padding: 16px;
@@ -304,7 +310,7 @@
     .vocab-popup.word-mode {
       top: 72px;
       right: 12px;
-      width: min(350px, calc(100vw - 24px));
+      width: min(360px, calc(100vw - 24px));
       animation: slideRight 0.2s ease-out;
     }
     .vocab-popup.sentence-mode {
@@ -312,7 +318,7 @@
       right: 0;
       bottom: 0;
       border-radius: 22px 22px 0 0;
-      max-height: 62vh;
+      max-height: 68vh;
       overflow: auto;
       animation: slideUp 0.22s ease-out;
     }
@@ -330,6 +336,16 @@
       font-weight: 700;
       cursor: pointer;
     }
+    .lookup-row { display: flex; gap: 6px; margin-bottom: 10px; }
+    .lookup-input {
+      flex: 1;
+      padding: 8px 12px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--ink);
+      font-size: 13px;
+    }
 
     /* See Picture Drawer */
     .pic-drawer {
@@ -337,11 +353,12 @@
       left: 0;
       right: 0;
       bottom: 0;
-      height: 52vh;
+      height: 54vh;
       z-index: 75;
       display: none;
       flex-direction: column;
       background: var(--surface);
+      color: var(--ink);
       border-top: 2px solid var(--accent);
       border-radius: 22px 22px 0 0;
       padding: 16px;
@@ -389,11 +406,7 @@
       height: 360px;
       background: var(--bg);
     }
-    .course-frame-wrap iframe {
-      width: 100%;
-      height: 100%;
-      border: 0;
-    }
+    .course-frame-wrap iframe { width: 100%; height: 100%; border: 0; }
 
     footer {
       background: var(--header);
@@ -407,11 +420,7 @@
       font-size: 13px;
       text-align: center;
     }
-    .social-icons {
-      display: flex;
-      align-items: center;
-      gap: 16px;
-    }
+    .social-icons { display: flex; align-items: center; gap: 16px; }
     .social-icons a {
       color: #ff8533;
       display: inline-flex;
@@ -424,12 +433,8 @@
       text-decoration: none;
       transition: transform 0.15s ease, background 0.15s ease;
     }
-    .social-icons a:hover {
-      transform: translateY(-2px);
-      background: rgba(236,89,0,0.22);
-    }
+    .social-icons a:hover { transform: translateY(-2px); background: rgba(236,89,0,0.22); }
 
-    /* Print sheet for Bengali-safe PDF export */
     #printSheet { display: none; }
     @media print {
       body * { visibility: hidden !important; }
@@ -499,7 +504,6 @@
       <button class="nav-btn" id="themeBtn" type="button">Dark</button>
       <button class="nav-btn" id="translateLineBtn" type="button">Translate Line</button>
       <button class="nav-btn" id="filterLiftBtn" type="button" data-state="light" title="Light / Lift Off" aria-label="Light / Lift Off">💡</button>
-      <button class="nav-btn" id="switchAccountBtn" type="button">Switch Account</button>
       <button class="nav-btn primary" id="courseBtn" type="button">Premium Course</button>
     </div>
   </header>
@@ -523,6 +527,7 @@
       <button class="tool-btn" id="fontUp" type="button">A+</button>
       <button class="tool-btn active" data-mode="highlight" type="button">Highlight</button>
       <button class="tool-btn" data-mode="underline" type="button">Red Underline</button>
+      <button class="tool-btn" id="openLookupBtn" type="button">Search / Translate</button>
     </div>
 
     <div class="workspace">
@@ -563,7 +568,7 @@
     <button type="button" id="actPdf">Add PDF</button>
   </div>
 
-  <!-- Vocab / Translation Popup -->
+  <!-- Vocab / Translation Popup (with direct typing + search) -->
   <div class="vocab-popup" id="vocabPopup">
     <div class="popup-top">
       <strong id="popupTitle">Meaning</strong>
@@ -573,24 +578,29 @@
         <button class="icon-btn" id="closePopupBtn" type="button">✕</button>
       </div>
     </div>
+    <div class="lookup-row">
+      <input id="popupSearchInput" class="lookup-input" type="text" placeholder="Type word or sentence to translate..." />
+      <button class="icon-btn" id="popupSearchBtn" type="button">Go</button>
+    </div>
     <div id="popupBody" style="font-size:14px; line-height:1.6;"></div>
   </div>
 
-  <!-- See Picture Half-Screen Drawer -->
+  <!-- See Picture Half-Screen Drawer (editable search + image lookup) -->
   <div class="pic-drawer" id="picDrawer">
     <div class="popup-top">
       <strong>See Picture (Wikipedia)</strong>
       <button class="icon-btn" id="closePicBtn" type="button">✕</button>
     </div>
     <div style="display:flex; flex-wrap:wrap; gap:8px; align-items:center;">
-      <input id="picPasteInput" type="text" readonly placeholder="Paste word here..." style="flex:1; min-width:160px; padding:8px 12px; border-radius:10px; border:1px solid var(--border); background:var(--bg); color:var(--ink);" />
+      <input id="picSearchInput" type="text" placeholder="Type word to search image..." style="flex:1; min-width:160px; padding:8px 12px; border-radius:10px; border:1px solid var(--border); background:var(--bg); color:var(--ink);" />
+      <button class="icon-btn" id="picSearchBtn" type="button">Search</button>
       <button class="icon-btn" data-tint="none" type="button">Normal</button>
       <button class="icon-btn" data-tint="grayscale(1) contrast(1.4)" type="button">Mono</button>
       <button class="icon-btn" data-tint="sepia(1) hue-rotate(-25deg) saturate(2)" type="button">Amber</button>
       <button class="icon-btn" data-tint="invert(1) hue-rotate(180deg)" type="button">Invert</button>
     </div>
     <div class="pic-stage" id="picStage">
-      <span style="color:var(--muted); font-size:13px;">Tap "See Picture" on a word or paste one above.</span>
+      <span style="color:var(--muted); font-size:13px;">Tap "See Picture" on a word or type one above.</span>
     </div>
   </div>
 
@@ -616,17 +626,9 @@
   <script>
     const CONFIG = {
       APPS_SCRIPT_URL: "https://script.google.com/macros/s/AKfycbyb_Bb2Fv_CzCLT6ABmQ8iNO_E0wkJRuDHJdQoMw1k3ddPg08H_Pn-8r3VsLr7t1ZWI/exec",
-      COURSE_URL: "https://t.me", // Replace with your course website URL for embed + link
+      COURSE_URL: "https://t.me",
       DEMO_AUTO_APPROVE: false
     };
-
-    // Best-effort client-side inspect deterrent (not true security)
-    document.addEventListener("keydown", e => {
-      const k = e.key.toLowerCase();
-      if (e.key === "F12" || (e.ctrlKey && e.shiftKey && ["i","j","c"].includes(k)) || (e.ctrlKey && ["u","s"].includes(k))) {
-        e.preventDefault();
-      }
-    });
 
     // Gate & re-verification
     const gateScreen = document.getElementById("gateScreen");
@@ -676,12 +678,6 @@
         .catch(() => lockApp("Wait 24 hours for Promit to accept you."));
     }
 
-    document.getElementById("switchAccountBtn").addEventListener("click", () => {
-      localStorage.removeItem("promit_user");
-      waitBox.className = "wait-box";
-      lockApp("");
-    });
-
     stepAuth.addEventListener("submit", async e => {
       e.preventDefault();
       const name = document.getElementById("userName").value.trim();
@@ -710,9 +706,9 @@
       }
     });
 
-    // Multi-item study deck
+    // Deck & study state
     const COLORS = [
-      { name: "Ink", hex: "#18181b" },
+      { name: "Ink", hex: "" },
       { name: "Rust", hex: "#8b4a38" },
       { name: "Green", hex: "#1e6b3b" },
       { name: "Blue", hex: "#1d4ed8" },
@@ -720,8 +716,9 @@
     ];
     let mode = "highlight";
     let fontSize = 19;
-    let currentColor = COLORS[0].hex;
+    let currentColor = "";
     let currentPopupData = null;
+    let suppressNextSelectionMark = false;
     const undoStack = [];
     const vocabCache = JSON.parse(localStorage.getItem("promit_vocab_cache") || "{}");
     const vocabEntries = [];
@@ -732,13 +729,21 @@
 
     const deck = [{
       title: "Welcome Note",
-      html: "<p>Upload one or more PDFs, or long-press / right-click this board to paste text. Tap any word for Bengali + English definitions, or drag across a sentence and use Translate Line.</p>",
-      color: COLORS[0].hex
+      html: "<p>Upload one or more PDFs, or long-press / right-click this board to paste text. Sweep across a line to highlight or underline on mobile and desktop, or tap a word to translate.</p>",
+      color: ""
     }];
     let deckIndex = 0;
 
     const reader = document.getElementById("reader");
     const deckStatus = document.getElementById("deckStatus");
+
+    function applyBoardInk() {
+      if (currentColor) {
+        reader.style.color = currentColor;
+      } else {
+        reader.style.removeProperty("color");
+      }
+    }
 
     function saveCurrentDeckItem() {
       if (!deck[deckIndex]) return;
@@ -748,14 +753,14 @@
 
     function loadDeckItem(idx) {
       if (!deck.length) {
-        deck.push({ title: "Blank Stage", html: "<p>Long-press to paste text or upload a PDF.</p>", color: COLORS[0].hex });
+        deck.push({ title: "Blank Stage", html: "<p>Long-press to paste text or upload a PDF.</p>", color: "" });
         idx = 0;
       }
       deckIndex = Math.max(0, Math.min(deck.length - 1, idx));
       const item = deck[deckIndex];
       reader.innerHTML = item.html;
-      currentColor = item.color || COLORS[0].hex;
-      reader.style.color = currentColor;
+      currentColor = item.color || "";
+      applyBoardInk();
       undoStack.length = 0;
       deckStatus.textContent = `Item ${deckIndex + 1} of ${deck.length} • ${item.title}`;
     }
@@ -784,13 +789,13 @@
     COLORS.forEach((c, idx) => {
       const dot = document.createElement("button");
       dot.className = "color-dot" + (idx === 0 ? " active" : "");
-      dot.style.background = c.hex;
+      dot.style.background = c.hex || (document.body.classList.contains("dark") ? "#f4f4f6" : "#18181b");
       dot.title = c.name;
       dot.addEventListener("click", () => {
         document.querySelectorAll(".color-dot").forEach(el => el.classList.remove("active"));
         dot.classList.add("active");
         currentColor = c.hex;
-        reader.style.color = c.hex;
+        applyBoardInk();
       });
       colorDots.appendChild(dot);
     });
@@ -806,16 +811,19 @@
     document.getElementById("themeBtn").addEventListener("click", e => {
       document.body.classList.toggle("dark");
       e.target.textContent = document.body.classList.contains("dark") ? "Light" : "Dark";
+      if (!currentColor && colorDots.firstElementChild) {
+        colorDots.firstElementChild.style.background = document.body.classList.contains("dark") ? "#f4f4f6" : "#18181b";
+      }
     });
     document.getElementById("fontDown").addEventListener("click", () => { fontSize = Math.max(14, fontSize - 2); reader.style.fontSize = fontSize + "px"; });
     document.getElementById("fontUp").addEventListener("click", () => { fontSize = Math.min(36, fontSize + 2); reader.style.fontSize = fontSize + "px"; });
 
-    // Light / Lift Off filter toggle
+    // Light / Lift Off filter toggle (bulb icon)
     const filterLiftBtn = document.getElementById("filterLiftBtn");
     filterLiftBtn.addEventListener("click", () => {
       const lifted = filterLiftBtn.dataset.state === "lift";
       filterLiftBtn.dataset.state = lifted ? "light" : "lift";
-      filterLiftBtn.textContent = lifted ? "💡" : "🛫";
+      filterLiftBtn.textContent = lifted ? "💡" : "🔆";
       reader.classList.toggle("filter-lifted", !lifted);
     });
 
@@ -839,7 +847,7 @@
       reader.querySelectorAll("span.ul").forEach(s => s.replaceWith(...s.childNodes));
     });
 
-    // Long-press / context menu on Main Board for Paste, Copy, Select All, Add PDF
+    // Long-press / context menu on Main Board
     const actionBar = document.getElementById("boardActionBar");
     let pressTimer = null;
 
@@ -851,13 +859,17 @@
 
     reader.addEventListener("pointerdown", e => {
       if (e.pointerType === "mouse" && e.button === 2) return;
-      pressTimer = setTimeout(() => openActionBar(e.clientX, e.clientY), 520);
+      pressTimer = setTimeout(() => {
+        suppressNextSelectionMark = true;
+        openActionBar(e.clientX, e.clientY);
+      }, 540);
     });
     ["pointerup", "pointercancel", "pointermove"].forEach(evt =>
       reader.addEventListener(evt, () => clearTimeout(pressTimer))
     );
     reader.addEventListener("contextmenu", e => {
       e.preventDefault();
+      suppressNextSelectionMark = true;
       openActionBar(e.clientX, e.clientY);
     });
     document.addEventListener("pointerdown", e => {
@@ -906,14 +918,7 @@
       document.getElementById("pdfInput").click();
     });
 
-    // Translate Line button in header
-    document.getElementById("translateLineBtn").addEventListener("click", async () => {
-      const selectedText = window.getSelection()?.toString().trim() || "";
-      if (!selectedText) return;
-      showPopup(await fetchMeaning(selectedText, true), true);
-    });
-
-    // PDF-only multi-file upload
+    // PDF upload
     if (window.pdfjsLib) {
       pdfjsLib.GlobalWorkerOptions.workerSrc = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
     }
@@ -941,10 +946,11 @@
     }
 
     async function fetchMeaning(query, isSentence) {
-      const key = `${isSentence ? "s" : "w"}:${query.trim().toLowerCase()}`;
+      const clean = query.trim();
+      const key = `${isSentence ? "s" : "w"}:${clean.toLowerCase()}`;
       if (vocabCache[key]) return vocabCache[key];
 
-      const q = encodeURIComponent(query.trim());
+      const q = encodeURIComponent(clean);
       let bn = "";
       try {
         const r = await fetch(`https://translate.googleapis.com/translate_a/single?client=gtx&sl=en&tl=bn&dt=t&dt=bd&q=${q}`);
@@ -952,7 +958,7 @@
         const senses = [];
         if (!isSentence && Array.isArray(d?.[1])) {
           d[1].forEach(entry => (entry?.[1] || []).forEach(m => {
-            if (!looksLikeTransliteration(query, m) && !senses.includes(m)) senses.push(m);
+            if (!looksLikeTransliteration(clean, m) && !senses.includes(m)) senses.push(m);
           }));
         }
         const primary = (d?.[0] || []).map(x => x[0]).join("").trim();
@@ -962,30 +968,35 @@
       let defs = [];
       if (!isSentence) {
         try {
-          const r = await fetch(`https://api.dictionaryapi.dev/api/v2/entries/en/${encodeURIComponent(query.toLowerCase())}`);
+          const r = await fetch(`https://api.dictionaryapi.dev/api/v2/entries/en/${encodeURIComponent(clean.toLowerCase())}`);
           const d = await r.json();
           defs = (d?.[0]?.meanings || []).slice(0, 2).map(m => `[${m.partOfSpeech}] ${m.definitions?.[0]?.definition || ""}`);
         } catch {}
       }
 
-      const result = { query: query.trim(), bn: bn || "(Unavailable)", defs, isSentence };
+      const result = { query: clean, bn: bn || "(Unavailable)", defs, isSentence };
       vocabCache[key] = result;
       try { localStorage.setItem("promit_vocab_cache", JSON.stringify(vocabCache)); } catch {}
       return result;
     }
 
     const vocabPopup = document.getElementById("vocabPopup");
-    function showPopup(data, isSentence) {
+    const popupSearchInput = document.getElementById("popupSearchInput");
+
+    function showPopup(data, isSentence, recordVocab = true) {
       currentPopupData = data;
       const isMobile = window.innerWidth <= 768;
       vocabPopup.className = "vocab-popup open " + (isSentence && isMobile ? "sentence-mode" : "word-mode");
       document.getElementById("popupTitle").textContent = isSentence ? "Sentence Translation" : data.query;
+      popupSearchInput.value = data.query || "";
       document.getElementById("popupBody").innerHTML = `
         <div style="font-weight:700; color:#1e6b3b; margin-bottom:6px;">${data.bn}</div>
         ${data.defs.map(d => `<div style="color:var(--muted); font-size:13px;">${d}</div>`).join("")}
       `;
-      vocabEntries.unshift(data);
-      renderVocabList();
+      if (recordVocab) {
+        vocabEntries.unshift(data);
+        renderVocabList();
+      }
     }
 
     function renderVocabList() {
@@ -997,45 +1008,112 @@
       `).join("");
     }
 
-    reader.addEventListener("mouseup", async () => {
-      const sel = window.getSelection();
-      const selectedText = sel ? sel.toString().trim() : "";
-      if (selectedText.includes(" ") && sel.rangeCount) {
-        pushUndo();
-        const range = sel.getRangeAt(0);
-        const wrapper = document.createElement(mode === "underline" ? "span" : "mark");
-        wrapper.className = mode === "underline" ? "ul" : "hl";
-        try { range.surroundContents(wrapper); } catch {}
-        sel.removeAllRanges();
+    async function runPopupSearch() {
+      const q = popupSearchInput.value.trim();
+      if (!q) return;
+      const isSentence = q.includes(" ");
+      showPopup(await fetchMeaning(q, isSentence), isSentence, true);
+    }
+
+    document.getElementById("openLookupBtn").addEventListener("click", () => {
+      vocabPopup.className = "vocab-popup open word-mode";
+      popupSearchInput.focus();
+    });
+    document.getElementById("popupSearchBtn").addEventListener("click", runPopupSearch);
+    popupSearchInput.addEventListener("keydown", e => { if (e.key === "Enter") runPopupSearch(); });
+
+    document.getElementById("translateLineBtn").addEventListener("click", async () => {
+      const selectedText = window.getSelection()?.toString().trim() || "";
+      if (selectedText) {
+        showPopup(await fetchMeaning(selectedText, true), true);
+      } else {
+        vocabPopup.className = "vocab-popup open sentence-mode";
+        popupSearchInput.focus();
+      }
+    });
+
+    // Sweep highlight / underline on BOTH desktop and mobile touch
+    function wrapRangeWithMark(range, tagName, className) {
+      const wrapper = document.createElement(tagName);
+      wrapper.className = className;
+      try {
+        range.surroundContents(wrapper);
+        return true;
+      } catch {
+        const frag = range.extractContents();
+        wrapper.appendChild(frag);
+        range.insertNode(wrapper);
+        return true;
+      }
+    }
+
+    let selectionDebounce = null;
+    function handleBoardSelection() {
+      if (suppressNextSelectionMark) {
+        suppressNextSelectionMark = false;
         return;
       }
-      const word = selectedText || getWordAtCaret();
-      if (!word) return;
+      const sel = window.getSelection();
+      if (!sel || !sel.rangeCount || sel.isCollapsed) return;
+      const range = sel.getRangeAt(0);
+      if (!reader.contains(range.commonAncestorContainer)) return;
+      const text = sel.toString().trim();
+      if (!text) return;
+
       pushUndo();
+      if (mode === "underline") {
+        wrapRangeWithMark(range, "span", "ul");
+      } else {
+        wrapRangeWithMark(range, "mark", "hl");
+      }
+      sel.removeAllRanges();
+    }
+
+    reader.addEventListener("mouseup", () => setTimeout(handleBoardSelection, 20));
+    reader.addEventListener("touchend", () => {
+      clearTimeout(selectionDebounce);
+      selectionDebounce = setTimeout(handleBoardSelection, 160);
+    });
+
+    reader.addEventListener("click", async e => {
+      if (window.getSelection()?.toString().trim()) return;
+      const word = getWordAtEvent(e);
+      if (!word) return;
       showPopup(await fetchMeaning(word, false), false);
     });
 
-    function getWordAtCaret() {
-      const sel = window.getSelection();
-      if (!sel || !sel.rangeCount || sel.anchorNode?.nodeType !== Node.TEXT_NODE) return "";
-      const text = sel.anchorNode.textContent;
-      let s = sel.anchorOffset, e = sel.anchorOffset;
+    function getWordAtEvent(e) {
+      let range = null;
+      if (document.caretRangeFromPoint) {
+        range = document.caretRangeFromPoint(e.clientX, e.clientY);
+      } else if (document.caretPositionFromPoint) {
+        const pos = document.caretPositionFromPoint(e.clientX, e.clientY);
+        if (pos) {
+          range = document.createRange();
+          range.setStart(pos.offsetNode, pos.offset);
+          range.collapse(true);
+        }
+      }
+      const node = range?.startContainer;
+      if (!node || node.nodeType !== Node.TEXT_NODE) return "";
+      const text = node.textContent || "";
+      let s = range.startOffset, end = range.startOffset;
       while (s > 0 && /[A-Za-z'-]/.test(text[s - 1])) s--;
-      while (e < text.length && /[A-Za-z'-]/.test(text[e])) e++;
-      return text.slice(s, e).replace(/^['-]+|['-]+$/g, "");
+      while (end < text.length && /[A-Za-z'-]/.test(text[end])) end++;
+      return text.slice(s, end).replace(/^['-]+|['-]+$/g, "");
     }
 
     document.getElementById("closePopupBtn").addEventListener("click", () => vocabPopup.classList.remove("open"));
 
-    // See Picture (Wikipedia)
+    // See Picture (Wikipedia + editable search)
     const picDrawer = document.getElementById("picDrawer");
-    const picPasteInput = document.getElementById("picPasteInput");
+    const picSearchInput = document.getElementById("picSearchInput");
     const picStage = document.getElementById("picStage");
 
     async function loadWikiPicture(term) {
       const clean = term.trim();
       if (!clean) return;
-      picPasteInput.value = clean;
+      picSearchInput.value = clean;
       picStage.innerHTML = `<span style="color:var(--muted); font-size:13px;">Searching Wikipedia...</span>`;
       try {
         const res = await fetch(`https://en.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(clean)}`);
@@ -1051,13 +1129,13 @@
 
     document.getElementById("openPicBtn").addEventListener("click", () => {
       picDrawer.classList.add("open");
-      if (currentPopupData?.query) loadWikiPicture(currentPopupData.query.split(" ")[0]);
+      const seed = (currentPopupData?.query || popupSearchInput.value || "").split(" ")[0];
+      if (seed) loadWikiPicture(seed);
+      else picSearchInput.focus();
     });
     document.getElementById("closePicBtn").addEventListener("click", () => picDrawer.classList.remove("open"));
-    picPasteInput.addEventListener("paste", e => {
-      const txt = (e.clipboardData || window.clipboardData).getData("text");
-      if (txt) loadWikiPicture(txt);
-    });
+    document.getElementById("picSearchBtn").addEventListener("click", () => loadWikiPicture(picSearchInput.value));
+    picSearchInput.addEventListener("keydown", e => { if (e.key === "Enter") loadWikiPicture(picSearchInput.value); });
     document.querySelectorAll("[data-tint]").forEach(btn => {
       btn.addEventListener("click", () => {
         const img = document.getElementById("wikiImg");
@@ -1065,7 +1143,7 @@
       });
     });
 
-    // Bengali-safe PDF export via print sheet + ASCII jsPDF fallback
+    // Bengali-safe PDF export
     function exportBengaliSafePdf(title, bodyText) {
       const hasBengali = /[\u0980-\u09FF]/.test(bodyText);
       if (hasBengali) {
