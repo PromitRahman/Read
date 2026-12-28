@@ -249,6 +249,14 @@
     }
     .reader-card mark.hl { background: var(--hl); color: #18181b; padding: 1px 2px; border-radius: 3px; }
     .reader-card span.ul { text-decoration: underline; text-decoration-color: var(--ul); text-decoration-thickness: 2.5px; color: var(--ul); }
+    .reader-card h1, .reader-card h2, .reader-card h3, .reader-card h4 {
+      margin: 18px 0 8px;
+      line-height: 1.35;
+      font-family: Georgia, "Noto Sans Bengali", serif;
+    }
+    .reader-card p { margin: 0 0 12px; }
+    .reader-card ul, .reader-card ol { margin: 6px 0 14px; padding-left: 24px; }
+    .reader-card li { margin-bottom: 5px; }
 
     .board-action-bar, .sel-pill {
       position: fixed;
@@ -754,8 +762,99 @@
     const vocabCache = JSON.parse(localStorage.getItem("promit_vocab_cache") || "{}");
     const vocabEntries = [];
 
-    function reflowText(raw) {
-      return raw.trim().split(/\n\s*\n/).map(p => p.split(/\r?\n/).map(s => s.trim()).filter(Boolean).join(" ")).join("\n\n");
+    function sanitizePastedHtml(rawHtml) {
+      const doc = new DOMParser().parseFromString(rawHtml, "text/html");
+      doc.querySelectorAll("script, style, button, nav, svg").forEach(el => el.remove());
+
+      const allowedTags = new Set([
+        "P", "BR", "H1", "H2", "H3", "H4",
+        "UL", "OL", "LI", "STRONG", "B", "EM", "I", "CODE", "PRE", "BLOCKQUOTE"
+      ]);
+
+      function cleanNode(node) {
+        if (node.nodeType === Node.TEXT_NODE) {
+          return document.createTextNode(node.textContent);
+        }
+        if (node.nodeType !== Node.ELEMENT_NODE) return null;
+
+        const tag = node.tagName.toUpperCase();
+        if (!allowedTags.has(tag)) {
+          const frag = document.createDocumentFragment();
+          const needsBreak = ["DIV", "SECTION", "ARTICLE", "HEADER"].includes(tag);
+          node.childNodes.forEach(child => {
+            const cleaned = cleanNode(child);
+            if (cleaned) frag.appendChild(cleaned);
+          });
+          if (needsBreak && frag.childNodes.length) {
+            frag.appendChild(document.createElement("br"));
+          }
+          return frag;
+        }
+
+        const out = document.createElement(tag.toLowerCase());
+        node.childNodes.forEach(child => {
+          const cleaned = cleanNode(child);
+          if (cleaned) out.appendChild(cleaned);
+        });
+        return out;
+      }
+
+      const container = document.createElement("div");
+      doc.body.childNodes.forEach(child => {
+        const cleaned = cleanNode(child);
+        if (cleaned) container.appendChild(cleaned);
+      });
+
+      container.querySelectorAll("p, li, h1, h2, h3, h4").forEach(el => {
+        if (!el.textContent.trim() && !el.querySelector("br")) el.remove();
+      });
+
+      return container.innerHTML.trim();
+    }
+
+    function plainTextToStructuredHtml(rawText) {
+      const lines = rawText.replace(/\r\n?/g, "\n").split("\n");
+      const blocks = [];
+      let listItems = [];
+
+      const flushList = () => {
+        if (listItems.length) {
+          blocks.push(`<ul>${listItems.map(item => `<li>${item}</li>`).join("")}</ul>`);
+          listItems = [];
+        }
+      };
+
+      const escape = s => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+
+      for (const rawLine of lines) {
+        const line = rawLine.trim();
+        if (!line) {
+          flushList();
+          continue;
+        }
+
+        const bulletMatch = line.match(/^(?:[-*•▪◦]+|\d+[.)])\s+(.+)$/);
+        if (bulletMatch) {
+          listItems.push(escape(bulletMatch[1]));
+          continue;
+        }
+
+        flushList();
+
+        const isHeading =
+          line.length <= 85 &&
+          !line.endsWith(".") &&
+          !line.endsWith(",") &&
+          (/^(Introduction|Conclusion|Examples?:|\d+\.\s+)/i.test(line) || /^[A-Z][A-Za-z\s&-]{2,}$/.test(line));
+
+        if (isHeading) {
+          blocks.push(`<h3>${escape(line)}</h3>`);
+        } else {
+          blocks.push(`<p>${escape(line)}</p>`);
+        }
+      }
+      flushList();
+      return blocks.join("");
     }
 
     const deck = [{
@@ -793,13 +892,14 @@
       deckStatus.textContent = `Item ${deckIndex + 1} of ${deck.length} • ${item.title}`;
     }
 
-    function addTextItemToDeck(title, rawText) {
+    function addRichItemToDeck(title, htmlContent) {
       saveCurrentDeckItem();
-      const cleaned = reflowText(rawText);
-      const safe = cleaned.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
-      const html = safe.split(/\n{2,}/).map(p => `<p>${p.replace(/\n/g, "<br>")}</p>`).join("");
-      deck.push({ title, html, color: currentColor });
+      deck.push({ title, html: htmlContent, color: currentColor });
       loadDeckItem(deck.length - 1);
+    }
+
+    function addTextItemToDeck(title, rawText) {
+      addRichItemToDeck(title, plainTextToStructuredHtml(rawText));
     }
 
     loadDeckItem(0);
@@ -903,8 +1003,20 @@
       reader.focus();
     });
     reader.addEventListener("paste", e => {
-      const txt = (e.clipboardData || window.clipboardData).getData("text");
-      if (txt?.trim()) { e.preventDefault(); addTextItemToDeck(`Pasted #${deck.length + 1}`, txt); }
+      const cd = e.clipboardData || window.clipboardData;
+      const html = cd?.getData("text/html") || "";
+      const plain = cd?.getData("text/plain") || cd?.getData("text") || "";
+
+      if (html.trim() || plain.trim()) {
+        e.preventDefault();
+        const cleanedHtml = html.trim() ? sanitizePastedHtml(html) : "";
+        const finalHtml =
+          cleanedHtml && /<(h[1-4]|ul|ol|li|strong|b|em|i|blockquote)\b/i.test(cleanedHtml)
+            ? cleanedHtml
+            : plainTextToStructuredHtml(plain);
+
+        addRichItemToDeck(`Pasted #${deck.length + 1}`, finalHtml);
+      }
       if (reader.getAttribute("contenteditable") === "true") reader.removeAttribute("contenteditable");
     });
     document.getElementById("actPdf").addEventListener("click", () => {
@@ -1252,3 +1364,4 @@
   </script>
 </body>
 </html>
+```[cite: 5]
