@@ -245,6 +245,7 @@
       overflow-wrap: anywhere;
       user-select: text;
       -webkit-user-select: text;
+      outline: none;
       transition: background 0.2s ease, color 0.2s ease;
     }
     .reader-card mark.hl, .reader-card span.hl {
@@ -397,6 +398,19 @@
       padding: 22px;
       border: 1px solid var(--border);
     }
+    .paste-textarea {
+      width: 100%;
+      min-height: 190px;
+      padding: 12px 14px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--ink);
+      font-family: Georgia, "Noto Sans Bengali", serif;
+      font-size: 15px;
+      line-height: 1.65;
+      resize: vertical;
+    }
     .course-frame-wrap {
       margin-top: 12px;
       border-radius: 14px;
@@ -500,6 +514,7 @@
     <div class="brand"><span>✦</span> Promit</div>
     <div class="nav-right">
       <label class="nav-btn" for="pdfInput">PDF</label>
+      <button class="nav-btn" id="pasteBtn" type="button">Paste</button>
       <button class="nav-btn" id="translateLineBtn" type="button">Translate Line</button>
       <button class="nav-btn primary" id="courseBtn" type="button">Premium Course</button>
       <button class="nav-btn" id="themeBtn" type="button" title="Toggle Dark / Light" aria-label="Toggle Dark / Light">🌙</button>
@@ -531,7 +546,7 @@
     </div>
 
     <div class="workspace">
-      <article class="reader-card" id="reader" aria-label="Reading Stage"></article>
+      <article class="reader-card" id="reader" contenteditable="true" spellcheck="false" aria-label="Reading Stage"></article>
 
       <aside class="side-stack">
         <section class="side-card">
@@ -559,6 +574,20 @@
       <div>All rights reserved. Developed by Promit.</div>
     </footer>
   </main>
+
+  <!-- Manual Paste Fallback Modal -->
+  <div class="modal-backdrop" id="pasteModal">
+    <div class="modal-box">
+      <div class="popup-top">
+        <strong>Paste Text onto Board</strong>
+        <button class="icon-btn" id="closePasteBtn" type="button">✕</button>
+      </div>
+      <textarea id="pasteFallbackArea" class="paste-textarea" placeholder="Long-press / Ctrl+V your copied text here..."></textarea>
+      <div style="display:flex; gap:8px; justify-content:flex-end; margin-top:12px;">
+        <button class="tool-btn active" id="applyPasteBtn" type="button">Add to Board</button>
+      </div>
+    </div>
+  </div>
 
   <!-- Vocab / Translation Popup -->
   <div class="vocab-popup" id="vocabPopup">
@@ -883,20 +912,55 @@
       reader.normalize();
     });
 
-    // Paste handling (always fresh clipboard, no stale selection state)
-    reader.addEventListener("paste", e => {
-      const cd = e.clipboardData || window.clipboardData;
+    // Paste handling (board paste event, global paste, + Paste button fallback modal)
+    const pasteModal = document.getElementById("pasteModal");
+    const pasteFallbackArea = document.getElementById("pasteFallbackArea");
+
+    function handleClipboardData(cd) {
       const html = cd?.getData("text/html") || "";
       const plain = cd?.getData("text/plain") || cd?.getData("text") || "";
-      if (html.trim() || plain.trim()) {
-        e.preventDefault();
-        const cleanedHtml = html.trim() ? sanitizePastedHtml(html) : "";
-        const finalHtml =
-          cleanedHtml && /<(h[1-4]|ul|ol|li|strong|b|em|i|blockquote)\b/i.test(cleanedHtml)
-            ? cleanedHtml
-            : plainTextToStructuredHtml(plain);
-        addRichItemToDeck(`Pasted #${deck.length + 1}`, finalHtml);
+      if (!html.trim() && !plain.trim()) return false;
+      const cleanedHtml = html.trim() ? sanitizePastedHtml(html) : "";
+      const finalHtml =
+        cleanedHtml && /<(h[1-4]|ul|ol|li|strong|b|em|i|blockquote)\b/i.test(cleanedHtml)
+          ? cleanedHtml
+          : plainTextToStructuredHtml(plain);
+      addRichItemToDeck(`Pasted #${deck.length + 1}`, finalHtml);
+      return true;
+    }
+
+    reader.addEventListener("paste", e => {
+      const cd = e.clipboardData || window.clipboardData;
+      if (handleClipboardData(cd)) e.preventDefault();
+    });
+
+    document.addEventListener("paste", e => {
+      const active = document.activeElement;
+      if (active === reader || active === pasteFallbackArea || ["INPUT", "TEXTAREA"].includes(active?.tagName)) return;
+      const cd = e.clipboardData || window.clipboardData;
+      if (handleClipboardData(cd)) e.preventDefault();
+    });
+
+    document.getElementById("pasteBtn").addEventListener("click", async () => {
+      if (navigator.clipboard?.readText) {
+        try {
+          const txt = await navigator.clipboard.readText();
+          if (txt && txt.trim()) {
+            addTextItemToDeck(`Pasted #${deck.length + 1}`, txt);
+            return;
+          }
+        } catch {}
       }
+      pasteFallbackArea.value = "";
+      pasteModal.classList.add("open");
+      setTimeout(() => pasteFallbackArea.focus(), 50);
+    });
+
+    document.getElementById("closePasteBtn").addEventListener("click", () => pasteModal.classList.remove("open"));
+    document.getElementById("applyPasteBtn").addEventListener("click", () => {
+      const txt = pasteFallbackArea.value.trim();
+      pasteModal.classList.remove("open");
+      if (txt) addTextItemToDeck(`Pasted #${deck.length + 1}`, txt);
     });
 
     // PDF upload
