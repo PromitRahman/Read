@@ -758,8 +758,7 @@
     let fontSize = 19;
     let currentColor = "";
     let currentPopupData = null;
-    let savedSelectionRange = null;
-    let savedSelectionText = "";
+    let pendingSelection = null;
     const undoStack = [];
     const vocabCache = JSON.parse(localStorage.getItem("promit_vocab_cache") || "{}");
     const vocabEntries = [];
@@ -871,6 +870,7 @@
       currentColor = item.color || "";
       applyBoardInk();
       undoStack.length = 0;
+      pendingSelection = null;
       hideSelectionBar();
       deckStatus.textContent = `Item ${deckIndex + 1} of ${deck.length} • ${item.title}`;
     }
@@ -1132,7 +1132,7 @@
     document.getElementById("popupSearchBtn").addEventListener("click", runPopupSearch);
     popupSearchInput.addEventListener("keydown", e => { if (e.key === "Enter") runPopupSearch(); });
 
-    // --- Selection-Triggered Highlight / Underline / Translate Line Bar ---
+    // --- Selection-Triggered Highlight / Underline / Translate Line Bar (Mobile-Safe) ---
     function wrapRangeSafe(range, className) {
       const span = document.createElement("span");
       span.className = className;
@@ -1145,57 +1145,72 @@
       }
     }
 
-    function positionSelectionBar() {
+    function captureSelection() {
       const sel = window.getSelection();
-      if (!sel || sel.isCollapsed || !sel.rangeCount) return hideSelectionBar();
+      if (!sel || sel.isCollapsed || !sel.rangeCount) return null;
       const range = sel.getRangeAt(0);
-      if (!reader.contains(range.commonAncestorContainer)) return hideSelectionBar();
+      if (!reader.contains(range.commonAncestorContainer)) return null;
       const text = sel.toString().trim();
-      if (!text) return hideSelectionBar();
+      if (!text) return null;
+      return { range: range.cloneRange(), text };
+    }
 
-      const rect = range.getBoundingClientRect();
-      if (!rect || (!rect.width && !rect.height)) return hideSelectionBar();
+    function positionSelectionBar() {
+      const picked = captureSelection();
+      if (!picked) return;
+      pendingSelection = picked;
 
-      savedSelectionRange = range.cloneRange();
-      savedSelectionText = text;
+      const rect = picked.range.getBoundingClientRect();
+      if (!rect || (!rect.width && !rect.height)) return;
 
       selectionBar.classList.add("open");
       const barRect = selectionBar.getBoundingClientRect();
       const isTouch = window.matchMedia("(pointer: coarse)").matches;
-      const left = Math.max(10, Math.min(window.innerWidth - barRect.width - 10, rect.left + rect.width / 2 - barRect.width / 2));
-      const top = isTouch
-        ? rect.bottom + 46
-        : (rect.top > barRect.height + 14 ? rect.top - barRect.height - 10 : rect.bottom + 10);
-      selectionBar.style.left = left + "px";
-      selectionBar.style.top = Math.max(8, Math.min(window.innerHeight - barRect.height - 8, top)) + "px";
+
+      const left = Math.max(
+        10,
+        Math.min(window.innerWidth - barRect.width - 10, rect.left + rect.width / 2 - barRect.width / 2)
+      );
+      let top = isTouch ? rect.bottom + 44 : rect.top - barRect.height - 10;
+      if (top + barRect.height > window.innerHeight - 12) {
+        top = Math.max(66, rect.top - barRect.height - 14);
+      }
+      selectionBar.style.left = `${left}px`;
+      selectionBar.style.top = `${top}px`;
     }
 
-    function applyMarkFromSavedRange(className) {
-      if (!savedSelectionRange) return;
-      pushUndo();
-      wrapRangeSafe(savedSelectionRange, className);
-      window.getSelection()?.removeAllRanges();
-      savedSelectionRange = null;
-      savedSelectionText = "";
-      hideSelectionBar();
-    }
-
-    ["pointerdown", "mousedown", "touchstart"].forEach(evt => {
-      selectionBar.addEventListener(evt, e => {
-        e.preventDefault();
-        e.stopPropagation();
-      }, { passive: false });
+    // Keep mousedown prevented on desktop so selection doesn't blur,
+    // without blocking mobile touchstart/pointerdown clicks.
+    ["selHighlightBtn", "selUnderlineBtn", "selTranslateBtn"].forEach(id => {
+      document.getElementById(id).addEventListener("mousedown", e => e.preventDefault());
     });
 
-    document.getElementById("selHighlightBtn").addEventListener("click", () => applyMarkFromSavedRange("hl"));
-    document.getElementById("selUnderlineBtn").addEventListener("click", () => applyMarkFromSavedRange("ul"));
-    document.getElementById("selTranslateBtn").addEventListener("click", async () => {
-      const text = savedSelectionText || window.getSelection()?.toString().trim() || "";
-      window.getSelection()?.removeAllRanges();
-      savedSelectionRange = null;
-      savedSelectionText = "";
+    function consumePendingSelection() {
+      const picked = pendingSelection || captureSelection();
+      pendingSelection = null;
       hideSelectionBar();
-      if (text) await lookupAndShow(text, true);
+      window.getSelection()?.removeAllRanges();
+      return picked;
+    }
+
+    document.getElementById("selHighlightBtn").addEventListener("click", () => {
+      const picked = consumePendingSelection();
+      if (!picked) return;
+      pushUndo();
+      wrapRangeSafe(picked.range, "hl");
+    });
+
+    document.getElementById("selUnderlineBtn").addEventListener("click", () => {
+      const picked = consumePendingSelection();
+      if (!picked) return;
+      pushUndo();
+      wrapRangeSafe(picked.range, "ul");
+    });
+
+    document.getElementById("selTranslateBtn").addEventListener("click", async () => {
+      const picked = consumePendingSelection();
+      if (!picked?.text) return;
+      await lookupAndShow(picked.text, true);
     });
 
     reader.addEventListener("contextmenu", e => {
@@ -1206,11 +1221,25 @@
     let touchMoved = false;
     reader.addEventListener("touchstart", () => { touchMoved = false; }, { passive: true });
     reader.addEventListener("touchmove", () => { touchMoved = true; }, { passive: true });
-    reader.addEventListener("touchend", () => { setTimeout(positionSelectionBar, 60); }, { passive: true });
-    reader.addEventListener("mouseup", () => { setTimeout(positionSelectionBar, 20); });
+
+    let selTimer = null;
     document.addEventListener("selectionchange", () => {
-      const sel = window.getSelection();
-      if (!sel || sel.isCollapsed) hideSelectionBar();
+      clearTimeout(selTimer);
+      selTimer = setTimeout(() => {
+        const sel = window.getSelection();
+        if (!sel || sel.isCollapsed) {
+          setTimeout(() => {
+            if (!selectionBar.matches(":hover")) {
+              pendingSelection = null;
+              hideSelectionBar();
+            }
+          }, 220);
+          return;
+        }
+        if (reader.contains(sel.anchorNode) || reader.contains(sel.focusNode)) {
+          positionSelectionBar();
+        }
+      }, 120);
     });
 
     reader.addEventListener("click", async e => {
