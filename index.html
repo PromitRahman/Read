@@ -1243,9 +1243,13 @@
       }
     });
 
-    // Single tap word lookup (desktop/mouse or clean tap without drag selection)
+    // Single tap word lookup (desktop + mobile)
+    let touchMoved = false;
+    reader.addEventListener("touchstart", () => { touchMoved = false; }, { passive: true });
+    reader.addEventListener("touchmove", () => { touchMoved = true; }, { passive: true });
+
     reader.addEventListener("click", async e => {
-      if (isTouchDevice()) return;
+      if (touchMoved) { touchMoved = false; return; }
       if (window.getSelection()?.toString().trim()) return;
       let range = null;
       if (document.caretRangeFromPoint) range = document.caretRangeFromPoint(e.clientX, e.clientY);
