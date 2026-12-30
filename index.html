@@ -208,10 +208,6 @@
       cursor: pointer;
     }
     .tool-btn.active { background: var(--accent); color: #fff; border-color: var(--accent); }
-    .tool-btn.mode-hl.active { background: #fef08a; color: #18181b; border-color: #ca8a04; }
-    .tool-btn.mode-ul.active { background: #fee2e2; color: #dc2626; border-color: #dc2626; }
-    .tool-btn.mode-tr.active { background: #dcfce7; color: #1e6b3b; border-color: #1e6b3b; }
-    .tool-btn.mode-wiki.active { background: #dbeafe; color: #1d4ed8; border-color: #1d4ed8; }
 
     .color-dots { display: flex; align-items: center; gap: 7px; }
     .color-dot {
@@ -271,6 +267,33 @@
     .reader-card p { margin: 0 0 12px; }
     .reader-card ul, .reader-card ol { margin: 6px 0 14px; padding-left: 24px; }
     .reader-card li { margin-bottom: 5px; }
+
+    /* Floating Selection Action Bar (Highlight / Underline / Translate Line) */
+    .selection-bar {
+      position: fixed;
+      z-index: 65;
+      display: none;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 8px;
+      border-radius: 999px;
+      background: var(--header);
+      border: 1px solid rgba(255,255,255,0.18);
+      box-shadow: 0 12px 28px rgba(0,0,0,0.45);
+    }
+    .selection-bar.open { display: inline-flex; }
+    .sel-action-btn {
+      border: 0;
+      border-radius: 999px;
+      padding: 6px 11px;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .sel-action-btn.hl { background: #fef08a; color: #18181b; }
+    .sel-action-btn.ul { background: #fee2e2; color: #dc2626; }
+    .sel-action-btn.tr { background: #dcfce7; color: #1e6b3b; }
 
     .side-stack { display: flex; flex-direction: column; gap: 12px; }
     .side-card {
@@ -514,8 +537,6 @@
     <div class="brand"><span>✦</span> Promit</div>
     <div class="nav-right">
       <label class="nav-btn" for="pdfInput">PDF</label>
-      <button class="nav-btn" id="pasteBtn" type="button">Paste</button>
-      <button class="nav-btn" id="translateLineBtn" type="button">Translate Line</button>
       <button class="nav-btn primary" id="courseBtn" type="button">Premium Course</button>
       <button class="nav-btn" id="themeBtn" type="button" title="Toggle Dark / Light" aria-label="Toggle Dark / Light">🌙</button>
     </div>
@@ -538,15 +559,13 @@
       <div class="color-dots" id="colorDots"></div>
       <button class="tool-btn" id="fontDown" type="button">A-</button>
       <button class="tool-btn" id="fontUp" type="button">A+</button>
-      <button class="tool-btn mode-hl active" data-mode="Highlight" type="button">Highlight</button>
-      <button class="tool-btn mode-ul" data-mode="Underline" type="button">Red Underline</button>
-      <button class="tool-btn mode-tr" data-mode="Translate" type="button">Translate Line</button>
-      <button class="tool-btn mode-wiki" data-mode="Wiki" type="button">Wiki Image</button>
+      <button class="tool-btn" id="openPicBtn" type="button">Wiki Image</button>
+      <button class="tool-btn" id="pasteBtn" type="button">Paste</button>
       <button class="tool-btn" id="openLookupBtn" type="button">Search / Translate</button>
     </div>
 
     <div class="workspace">
-      <article class="reader-card" id="reader" contenteditable="true" spellcheck="false" aria-label="Reading Stage"></article>
+      <article class="reader-card" id="reader" contenteditable="true" inputmode="none" spellcheck="false" aria-label="Reading Stage"></article>
 
       <aside class="side-stack">
         <section class="side-card">
@@ -575,6 +594,13 @@
     </footer>
   </main>
 
+  <!-- Floating Selection Bar (appears after grabbing a line) -->
+  <div class="selection-bar" id="selectionBar" role="toolbar" aria-label="Selection Actions">
+    <button class="sel-action-btn hl" id="selHighlightBtn" type="button">Highlight</button>
+    <button class="sel-action-btn ul" id="selUnderlineBtn" type="button">Underline</button>
+    <button class="sel-action-btn tr" id="selTranslateBtn" type="button">Translate Line</button>
+  </div>
+
   <!-- Manual Paste Fallback Modal -->
   <div class="modal-backdrop" id="pasteModal">
     <div class="modal-box">
@@ -594,7 +620,7 @@
     <div class="popup-top">
       <strong id="popupTitle">Meaning</strong>
       <div style="display:flex; gap:6px;">
-        <button class="icon-btn" id="openPicBtn" type="button">See Picture</button>
+        <button class="icon-btn" id="popupPicBtn" type="button">See Picture</button>
         <button class="icon-btn" id="popupPdfBtn" type="button">PDF</button>
         <button class="icon-btn" id="closePopupBtn" type="button">✕</button>
       </div>
@@ -621,7 +647,7 @@
       <button class="icon-btn" data-tint="invert(1) hue-rotate(180deg)" type="button">Invert</button>
     </div>
     <div class="pic-stage" id="picStage">
-      <span style="color:var(--muted); font-size:13px;">Tap "See Picture" on a word or type one above.</span>
+      <span style="color:var(--muted); font-size:13px;">Tap "Wiki Image" or type a word above.</span>
     </div>
   </div>
 
@@ -726,10 +752,11 @@
       { name: "Blue", hex: "#1d4ed8" },
       { name: "Cream", hex: "#f4f4f5" }
     ];
-    let dragMode = "Highlight"; // Highlight | Underline | Translate | Wiki
     let fontSize = 19;
     let currentColor = "";
     let currentPopupData = null;
+    let savedSelectionRange = null;
+    let savedSelectionText = "";
     const undoStack = [];
     const vocabCache = JSON.parse(localStorage.getItem("promit_vocab_cache") || "{}");
     const vocabEntries = [];
@@ -806,13 +833,18 @@
 
     const deck = [{
       title: "Welcome Note",
-      html: "<p>Select <strong>Highlight</strong> or <strong>Red Underline</strong> in the bar, then drag across any line to mark it automatically. Tap a marked line again to remove it. Tap any word for instant dictionary meaning.</p>",
+      html: "<p>Hold or drag across any line to grab it—<strong>Highlight</strong>, <strong>Underline</strong>, and <strong>Translate Line</strong> will pop up right beside your selection. Tap a marked line again to remove it. Tap any word for instant dictionary meaning.</p>",
       color: ""
     }];
     let deckIndex = 0;
 
     const reader = document.getElementById("reader");
     const deckStatus = document.getElementById("deckStatus");
+    const selectionBar = document.getElementById("selectionBar");
+
+    function hideSelectionBar() {
+      selectionBar.classList.remove("open");
+    }
 
     function applyBoardInk() {
       if (currentColor) reader.style.color = currentColor;
@@ -836,6 +868,7 @@
       currentColor = item.color || "";
       applyBoardInk();
       undoStack.length = 0;
+      hideSelectionBar();
       deckStatus.textContent = `Item ${deckIndex + 1} of ${deck.length} • ${item.title}`;
     }
 
@@ -872,16 +905,6 @@
         applyBoardInk();
       });
       colorDots.appendChild(dot);
-    });
-
-    function setDragMode(mode) {
-      dragMode = mode;
-      document.querySelectorAll("[data-mode]").forEach(b => {
-        b.classList.toggle("active", b.dataset.mode === mode);
-      });
-    }
-    document.querySelectorAll("[data-mode]").forEach(btn => {
-      btn.addEventListener("click", () => setDragMode(btn.dataset.mode));
     });
 
     const themeBtn = document.getElementById("themeBtn");
@@ -1094,7 +1117,7 @@
     document.getElementById("popupSearchBtn").addEventListener("click", runPopupSearch);
     popupSearchInput.addEventListener("keydown", e => { if (e.key === "Enter") runPopupSearch(); });
 
-    // --- Header-mode Drag-to-Mark + Toggle-to-Remove + Instant Tap Dictionary ---
+    // --- Selection-Triggered Highlight / Underline / Translate Line Bar ---
     function wrapRangeSafe(range, className) {
       const span = document.createElement("span");
       span.className = className;
@@ -1107,51 +1130,70 @@
       }
     }
 
-    async function handleReaderSelectionEnd() {
+    function positionSelectionBar() {
       const sel = window.getSelection();
-      if (!sel || sel.isCollapsed || !sel.rangeCount) return false;
+      if (!sel || sel.isCollapsed || !sel.rangeCount) return hideSelectionBar();
       const range = sel.getRangeAt(0);
-      if (!reader.contains(range.commonAncestorContainer)) return false;
+      if (!reader.contains(range.commonAncestorContainer)) return hideSelectionBar();
       const text = sel.toString().trim();
-      if (!text) return false;
+      if (!text) return hideSelectionBar();
 
-      if (dragMode === "Translate") {
-        sel.removeAllRanges();
-        await lookupAndShow(text, text.includes(" "));
-        return true;
-      }
-      if (dragMode === "Wiki") {
-        sel.removeAllRanges();
-        picDrawer.classList.add("open");
-        await loadWikiPicture(text);
-        return true;
-      }
+      const rect = range.getBoundingClientRect();
+      if (!rect || (!rect.width && !rect.height)) return hideSelectionBar();
 
-      pushUndo();
-      wrapRangeSafe(range, dragMode === "Underline" ? "ul" : "hl");
-      sel.removeAllRanges();
-      return true;
+      savedSelectionRange = range.cloneRange();
+      savedSelectionText = text;
+
+      selectionBar.classList.add("open");
+      const barRect = selectionBar.getBoundingClientRect();
+      const left = Math.max(10, Math.min(window.innerWidth - barRect.width - 10, rect.left + rect.width / 2 - barRect.width / 2));
+      const top = rect.top > barRect.height + 14 ? rect.top - barRect.height - 10 : rect.bottom + 10;
+      selectionBar.style.left = left + "px";
+      selectionBar.style.top = Math.max(8, Math.min(window.innerHeight - barRect.height - 8, top)) + "px";
     }
+
+    function applyMarkFromSavedRange(className) {
+      if (!savedSelectionRange) return;
+      pushUndo();
+      wrapRangeSafe(savedSelectionRange, className);
+      window.getSelection()?.removeAllRanges();
+      savedSelectionRange = null;
+      savedSelectionText = "";
+      hideSelectionBar();
+    }
+
+    document.getElementById("selHighlightBtn").addEventListener("mousedown", e => e.preventDefault());
+    document.getElementById("selUnderlineBtn").addEventListener("mousedown", e => e.preventDefault());
+    document.getElementById("selTranslateBtn").addEventListener("mousedown", e => e.preventDefault());
+
+    document.getElementById("selHighlightBtn").addEventListener("click", () => applyMarkFromSavedRange("hl"));
+    document.getElementById("selUnderlineBtn").addEventListener("click", () => applyMarkFromSavedRange("ul"));
+    document.getElementById("selTranslateBtn").addEventListener("click", async () => {
+      const text = savedSelectionText || window.getSelection()?.toString().trim() || "";
+      window.getSelection()?.removeAllRanges();
+      savedSelectionRange = null;
+      savedSelectionText = "";
+      hideSelectionBar();
+      if (text) await lookupAndShow(text, true);
+    });
 
     let touchMoved = false;
     reader.addEventListener("touchstart", () => { touchMoved = false; }, { passive: true });
     reader.addEventListener("touchmove", () => { touchMoved = true; }, { passive: true });
-
-    reader.addEventListener("touchend", () => {
-      setTimeout(() => { handleReaderSelectionEnd(); }, 40);
-    }, { passive: true });
-
-    reader.addEventListener("mouseup", () => {
-      setTimeout(() => { handleReaderSelectionEnd(); }, 10);
+    reader.addEventListener("touchend", () => { setTimeout(positionSelectionBar, 60); }, { passive: true });
+    reader.addEventListener("mouseup", () => { setTimeout(positionSelectionBar, 20); });
+    document.addEventListener("selectionchange", () => {
+      const sel = window.getSelection();
+      if (!sel || sel.isCollapsed) hideSelectionBar();
     });
 
     reader.addEventListener("click", async e => {
       if (touchMoved) { touchMoved = false; return; }
       if (window.getSelection()?.toString().trim()) return;
 
-      // Tap an already-marked span in Highlight/Underline mode to toggle it off
+      // Tap an already-marked span to remove its mark automatically
       const markEl = e.target.closest?.("mark.hl, span.hl, span.ul");
-      if (markEl && (dragMode === "Highlight" || dragMode === "Underline")) {
+      if (markEl) {
         pushUndo();
         markEl.replaceWith(...markEl.childNodes);
         reader.normalize();
@@ -1174,23 +1216,7 @@
       const word = text.slice(s, end).replace(/^['-]+|['-]+$/g, "");
       if (!word) return;
 
-      if (dragMode === "Wiki") {
-        picDrawer.classList.add("open");
-        await loadWikiPicture(word);
-        return;
-      }
       await lookupAndShow(word, false);
-    });
-
-    document.getElementById("translateLineBtn").addEventListener("click", async () => {
-      const line = window.getSelection()?.toString().trim() || "";
-      if (line) {
-        window.getSelection()?.removeAllRanges();
-        await lookupAndShow(line, true);
-      } else {
-        vocabPopup.className = "vocab-popup open sentence-mode";
-        popupSearchInput.focus();
-      }
     });
 
     document.getElementById("closePopupBtn").addEventListener("click", () => vocabPopup.classList.remove("open"));
@@ -1273,12 +1299,15 @@
       }
     }
 
-    document.getElementById("openPicBtn").addEventListener("click", () => {
+    function openWikiForSeed() {
       picDrawer.classList.add("open");
-      const seed = (currentPopupData?.query || popupSearchInput.value || "").trim();
+      const seed = (currentPopupData?.query || popupSearchInput.value || window.getSelection()?.toString() || "").trim();
       if (seed) loadWikiPicture(seed);
       else picSearchInput.focus();
-    });
+    }
+
+    document.getElementById("openPicBtn").addEventListener("click", openWikiForSeed);
+    document.getElementById("popupPicBtn").addEventListener("click", openWikiForSeed);
     document.getElementById("closePicBtn").addEventListener("click", () => picDrawer.classList.remove("open"));
     document.getElementById("picSearchBtn").addEventListener("click", () => loadWikiPicture(picSearchInput.value));
     picSearchInput.addEventListener("keydown", e => { if (e.key === "Enter") loadWikiPicture(picSearchInput.value); });
