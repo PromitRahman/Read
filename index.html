@@ -269,7 +269,11 @@
       border: 1px solid rgba(255,255,255,0.16);
       box-shadow: 0 12px 28px rgba(0,0,0,0.45);
     }
-    .board-action-bar.open, .sel-pill.open { display: flex; }
+    .board-action-bar.open { display: flex; }
+    .sel-pill.open { display: flex; }
+    @media (hover: none) and (pointer: coarse), (max-width: 768px) {
+      .sel-pill.open { display: none !important; }
+    }
     .board-action-bar button, .sel-pill button {
       border: 0;
       border-radius: 999px;
@@ -379,7 +383,7 @@
       left: 0;
       right: 0;
       bottom: 0;
-      height: 54vh;
+      height: 58vh;
       z-index: 75;
       display: none;
       flex-direction: column;
@@ -394,14 +398,18 @@
     .pic-stage {
       flex: 1;
       display: flex;
+      flex-direction: column;
       align-items: center;
       justify-content: center;
+      gap: 10px;
       background: var(--bg);
       border-radius: 14px;
-      overflow: hidden;
+      overflow: auto;
+      padding: 12px;
       margin-top: 10px;
     }
-    .pic-stage img { max-width: 100%; max-height: 100%; object-fit: contain; transition: filter 0.2s ease; }
+    .pic-stage img { max-width: 100%; max-height: 72%; object-fit: contain; border-radius: 10px; transition: filter 0.2s ease; }
+    .pic-caption { font-size: 12.5px; color: var(--muted); text-align: center; max-width: 640px; line-height: 1.5; }
 
     /* Modal */
     .modal-backdrop {
@@ -600,7 +608,7 @@
     </div>
   </div>
 
-  <!-- Mobile/Desktop Selection Pill -->
+  <!-- Desktop Selection Pill -->
   <div class="sel-pill" id="selPill" role="toolbar" aria-label="Selection Actions">
     <button type="button" id="pillMarkBtn">Mark</button>
     <button type="button" id="pillTranslateBtn">Translate</button>
@@ -635,11 +643,11 @@
   <!-- See Picture Half-Screen Drawer -->
   <div class="pic-drawer" id="picDrawer">
     <div class="popup-top">
-      <strong>See Picture (Wikipedia)</strong>
+      <strong>See Picture (Smart Wiki)</strong>
       <button class="icon-btn" id="closePicBtn" type="button">✕</button>
     </div>
     <div style="display:flex; flex-wrap:wrap; gap:8px; align-items:center;">
-      <input id="picSearchInput" type="text" placeholder="Type word to search image..." style="flex:1; min-width:160px; padding:8px 12px; border-radius:10px; border:1px solid var(--border); background:var(--bg); color:var(--ink);" />
+      <input id="picSearchInput" type="text" placeholder="Type word or phrase (e.g. pike fish)..." style="flex:1; min-width:160px; padding:8px 12px; border-radius:10px; border:1px solid var(--border); background:var(--bg); color:var(--ink);" />
       <button class="icon-btn" id="picSearchBtn" type="button">Search</button>
       <button class="icon-btn" data-tint="none" type="button">Normal</button>
       <button class="icon-btn" data-tint="grayscale(1) contrast(1.4)" type="button">Mono</button>
@@ -676,6 +684,8 @@
       COURSE_URL: "https://promitrahman.github.io/Course/",
       DEMO_AUTO_APPROVE: false
     };
+
+    const isTouchDevice = () => window.matchMedia("(hover: none) and (pointer: coarse)").matches || window.innerWidth <= 768;
 
     // Gate & re-verification
     const gateScreen = document.getElementById("gateScreen");
@@ -772,11 +782,8 @@
       ]);
 
       function cleanNode(node) {
-        if (node.nodeType === Node.TEXT_NODE) {
-          return document.createTextNode(node.textContent);
-        }
+        if (node.nodeType === Node.TEXT_NODE) return document.createTextNode(node.textContent);
         if (node.nodeType !== Node.ELEMENT_NODE) return null;
-
         const tag = node.tagName.toUpperCase();
         if (!allowedTags.has(tag)) {
           const frag = document.createDocumentFragment();
@@ -785,12 +792,9 @@
             const cleaned = cleanNode(child);
             if (cleaned) frag.appendChild(cleaned);
           });
-          if (needsBreak && frag.childNodes.length) {
-            frag.appendChild(document.createElement("br"));
-          }
+          if (needsBreak && frag.childNodes.length) frag.appendChild(document.createElement("br"));
           return frag;
         }
-
         const out = document.createElement(tag.toLowerCase());
         node.childNodes.forEach(child => {
           const cleaned = cleanNode(child);
@@ -804,11 +808,9 @@
         const cleaned = cleanNode(child);
         if (cleaned) container.appendChild(cleaned);
       });
-
       container.querySelectorAll("p, li, h1, h2, h3, h4").forEach(el => {
         if (!el.textContent.trim() && !el.querySelector("br")) el.remove();
       });
-
       return container.innerHTML.trim();
     }
 
@@ -816,42 +818,25 @@
       const lines = rawText.replace(/\r\n?/g, "\n").split("\n");
       const blocks = [];
       let listItems = [];
-
       const flushList = () => {
         if (listItems.length) {
           blocks.push(`<ul>${listItems.map(item => `<li>${item}</li>`).join("")}</ul>`);
           listItems = [];
         }
       };
-
       const escape = s => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
-
       for (const rawLine of lines) {
         const line = rawLine.trim();
-        if (!line) {
-          flushList();
-          continue;
-        }
-
+        if (!line) { flushList(); continue; }
         const bulletMatch = line.match(/^(?:[-*•▪◦]+|\d+[.)])\s+(.+)$/);
-        if (bulletMatch) {
-          listItems.push(escape(bulletMatch[1]));
-          continue;
-        }
-
+        if (bulletMatch) { listItems.push(escape(bulletMatch[1])); continue; }
         flushList();
-
         const isHeading =
           line.length <= 85 &&
           !line.endsWith(".") &&
           !line.endsWith(",") &&
           (/^(Introduction|Conclusion|Examples?:|\d+\.\s+)/i.test(line) || /^[A-Z][A-Za-z\s&-]{2,}$/.test(line));
-
-        if (isHeading) {
-          blocks.push(`<h3>${escape(line)}</h3>`);
-        } else {
-          blocks.push(`<p>${escape(line)}</p>`);
-        }
+        blocks.push(isHeading ? `<h3>${escape(line)}</h3>` : `<p>${escape(line)}</p>`);
       }
       flushList();
       return blocks.join("");
@@ -1006,7 +991,6 @@
       const cd = e.clipboardData || window.clipboardData;
       const html = cd?.getData("text/html") || "";
       const plain = cd?.getData("text/plain") || cd?.getData("text") || "";
-
       if (html.trim() || plain.trim()) {
         e.preventDefault();
         const cleanedHtml = html.trim() ? sanitizePastedHtml(html) : "";
@@ -1014,7 +998,6 @@
           cleanedHtml && /<(h[1-4]|ul|ol|li|strong|b|em|i|blockquote)\b/i.test(cleanedHtml)
             ? cleanedHtml
             : plainTextToStructuredHtml(plain);
-
         addRichItemToDeck(`Pasted #${deck.length + 1}`, finalHtml);
       }
       if (reader.getAttribute("contenteditable") === "true") reader.removeAttribute("contenteditable");
@@ -1044,7 +1027,7 @@
       e.target.value = "";
     });
 
-    // Dictionary + Bengali translation (Google -> MyMemory fallback) + safe cache
+    // Dictionary + Bengali translation
     function looksLikeTransliteration(word, bn) {
       const w = word.toLowerCase().replace(/[^a-z]/g, "");
       const b = bn.trim();
@@ -1055,13 +1038,10 @@
       const clean = query.trim();
       const key = `${isSentence ? "s" : "w"}:${clean.toLowerCase()}`;
       const cached = vocabCache[key];
-      if (cached && cached.bn && !cached.bn.startsWith("Translation unavailable") && cached.bn !== "(Unavailable)") {
-        return cached;
-      }
+      if (cached && cached.bn && !cached.bn.startsWith("Translation unavailable") && cached.bn !== "(Unavailable)") return cached;
 
       const q = encodeURIComponent(clean);
       let bn = "";
-
       try {
         const r = await fetch(`https://translate.googleapis.com/translate_a/single?client=gtx&sl=en&tl=bn&dt=t&dt=bd&q=${q}`);
         if (r.ok) {
@@ -1098,13 +1078,7 @@
         } catch {}
       }
 
-      const result = {
-        query: clean,
-        bn: bn || "Translation unavailable right now (check network/ad-blocker).",
-        defs,
-        isSentence
-      };
-
+      const result = { query: clean, bn: bn || "Translation unavailable right now (check network/ad-blocker).", defs, isSentence };
       if (bn) {
         vocabCache[key] = result;
         try { localStorage.setItem("promit_vocab_cache", JSON.stringify(vocabCache)); } catch {}
@@ -1164,11 +1138,22 @@
     document.getElementById("popupSearchBtn").addEventListener("click", runPopupSearch);
     popupSearchInput.addEventListener("keydown", e => { if (e.key === "Enter") runPopupSearch(); });
 
-    // Mobile-safe selection pill + Mobile Mark Sheet + multi-node marking
+    // Mobile-safe selection capture (single action path, no fighting native copy/paste)
     const selPill = document.getElementById("selPill");
     const mobileMarkSheet = document.getElementById("mobileMarkSheet");
     const mobileMarkPreview = document.getElementById("mobileMarkPreview");
-    let selTimer = null;
+
+    function captureReaderSelection() {
+      const sel = window.getSelection();
+      if (!sel || !sel.rangeCount || sel.isCollapsed) return false;
+      const range = sel.getRangeAt(0);
+      if (!reader.contains(range.commonAncestorContainer)) return false;
+      const text = sel.toString().trim();
+      if (!text) return false;
+      savedRange = range.cloneRange();
+      savedSelectionText = text;
+      return true;
+    }
 
     function wrapRangeSafe(range, tagName, className) {
       const wrapper = document.createElement(tagName);
@@ -1189,12 +1174,14 @@
       pushUndo();
       if (targetMode === "underline") wrapRangeSafe(savedRange, "span", "ul");
       else wrapRangeSafe(savedRange, "mark", "hl");
+      savedRange = null;
       window.getSelection()?.removeAllRanges();
       selPill.classList.remove("open");
       mobileMarkSheet.classList.remove("open");
     }
 
     function positionSelPill(range) {
+      if (isTouchDevice()) { selPill.classList.remove("open"); return; }
       const rect = range.getBoundingClientRect();
       if (!rect || (!rect.width && !rect.height)) return;
       const top = Math.max(66, rect.top - 48);
@@ -1204,54 +1191,42 @@
       selPill.classList.add("open");
     }
 
-    document.addEventListener("selectionchange", () => {
-      clearTimeout(selTimer);
-      selTimer = setTimeout(() => {
-        const sel = window.getSelection();
-        if (!sel || !sel.rangeCount || sel.isCollapsed) {
-          selPill.classList.remove("open");
-          return;
-        }
-        const range = sel.getRangeAt(0);
-        if (!reader.contains(range.commonAncestorContainer)) {
-          selPill.classList.remove("open");
-          return;
-        }
-        const text = sel.toString().trim();
-        if (!text) return;
-        savedRange = range.cloneRange();
-        savedSelectionText = text;
-        positionSelPill(range);
-      }, 140);
+    ["pointerup", "touchend", "mouseup"].forEach(evt => {
+      reader.addEventListener(evt, () => {
+        setTimeout(() => {
+          if (captureReaderSelection()) {
+            positionSelPill(savedRange);
+          } else if (!isTouchDevice()) {
+            selPill.classList.remove("open");
+          }
+        }, 60);
+      });
     });
 
     // Mobile Mark button beside Search / Translate
     document.getElementById("mobileMarkBtn").addEventListener("click", () => {
-      const text = (window.getSelection()?.toString().trim() || savedSelectionText || "").trim();
-      if (!text) {
-        mobileMarkPreview.textContent = "Drag across a sentence first, then tap Mark.";
-      } else {
-        mobileMarkPreview.textContent = `"${text}"`;
-      }
+      captureReaderSelection();
+      const text = (savedSelectionText || "").trim();
+      mobileMarkPreview.textContent = text ? `"${text}"` : "Drag across a sentence first, then tap Mark.";
       mobileMarkSheet.classList.add("open");
     });
     document.getElementById("closeMobileMarkBtn").addEventListener("click", () => mobileMarkSheet.classList.remove("open"));
     document.getElementById("sheetHighlightBtn").addEventListener("click", () => applyMarkWithMode("highlight"));
     document.getElementById("sheetUnderlineBtn").addEventListener("click", () => applyMarkWithMode("underline"));
     document.getElementById("sheetTranslateBtn").addEventListener("click", async () => {
-      const line = (window.getSelection()?.toString().trim() || savedSelectionText || "").trim();
+      const line = (savedSelectionText || "").trim();
       mobileMarkSheet.classList.remove("open");
+      savedRange = null;
+      window.getSelection()?.removeAllRanges();
       if (line) await lookupAndShow(line, true);
     });
 
     document.getElementById("pillMarkBtn").addEventListener("click", () => applyMarkWithMode(mode));
-
     document.getElementById("pillTranslateBtn").addEventListener("click", async () => {
       const line = savedSelectionText || window.getSelection()?.toString().trim();
       selPill.classList.remove("open");
       if (line) await lookupAndShow(line, true);
     });
-
     document.getElementById("pillVocabBtn").addEventListener("click", async () => {
       const word = (savedSelectionText || window.getSelection()?.toString().trim() || "").split(/\s+/)[0];
       selPill.classList.remove("open");
@@ -1259,8 +1234,8 @@
     });
 
     document.getElementById("translateLineBtn").addEventListener("click", async () => {
-      const live = window.getSelection()?.toString().trim();
-      const line = live || savedSelectionText;
+      captureReaderSelection();
+      const line = (savedSelectionText || "").trim();
       if (line) await lookupAndShow(line, true);
       else {
         vocabPopup.className = "vocab-popup open sentence-mode";
@@ -1268,8 +1243,9 @@
       }
     });
 
-    // Single tap word lookup
+    // Single tap word lookup (desktop/mouse or clean tap without drag selection)
     reader.addEventListener("click", async e => {
+      if (isTouchDevice()) return;
       if (window.getSelection()?.toString().trim()) return;
       let range = null;
       if (document.caretRangeFromPoint) range = document.caretRangeFromPoint(e.clientX, e.clientY);
@@ -1289,10 +1265,68 @@
 
     document.getElementById("closePopupBtn").addEventListener("click", () => vocabPopup.classList.remove("open"));
 
-    // See Picture (Wikipedia + editable search)
+    // Smart See Picture (Wikipedia summary -> search with images -> Commons fallback)
     const picDrawer = document.getElementById("picDrawer");
     const picSearchInput = document.getElementById("picSearchInput");
     const picStage = document.getElementById("picStage");
+
+    async function fetchSummaryByTitle(title) {
+      const r = await fetch(`https://en.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(title)}`);
+      if (!r.ok) return null;
+      const d = await r.json();
+      if (d.type === "disambiguation") return null;
+      return {
+        title: d.title,
+        extract: d.extract || "",
+        img: d.originalimage?.source || d.thumbnail?.source || ""
+      };
+    }
+
+    async function fetchCommonsFallback(term) {
+      const url = `https://commons.wikimedia.org/w/api.php?action=query&list=search&srnamespace=6&srlimit=3&format=json&origin=*&srsearch=${encodeURIComponent(term)}`;
+      const r = await fetch(url);
+      if (!r.ok) return null;
+      const d = await r.json();
+      const first = d?.query?.search?.[0]?.title;
+      if (!first) return null;
+      const imgUrl = `https://commons.wikimedia.org/w/api.php?action=query&titles=${encodeURIComponent(first)}&prop=imageinfo&iiprop=url&format=json&origin=*`;
+      const r2 = await fetch(imgUrl);
+      if (!r2.ok) return null;
+      const d2 = await r2.json();
+      const pages = Object.values(d2?.query?.pages || {});
+      const src = pages[0]?.imageinfo?.[0]?.url || "";
+      if (!src) return null;
+      return { title: first.replace(/^File:/i, ""), extract: "Matched via Wikimedia Commons.", img: src };
+    }
+
+    async function fetchSmartWikiImage(term) {
+      const clean = term.trim().replace(/\s+/g, " ");
+      const candidates = [clean];
+      const stripped = clean.replace(/\b(fish|bird|tree|plant|flower)\b/gi, "").trim();
+      if (stripped && stripped.toLowerCase() !== clean.toLowerCase()) candidates.push(stripped);
+
+      for (const c of candidates) {
+        const s = await fetchSummaryByTitle(c).catch(() => null);
+        if (s && s.img) return s;
+      }
+
+      const searchUrl = `https://en.wikipedia.org/w/api.php?action=query&generator=search&gsrsearch=${encodeURIComponent(clean)}&gsrlimit=6&prop=pageimages|extracts&exintro&explaintext&piprop=thumbnail|original&pithumbsize=640&format=json&origin=*`;
+      const sr = await fetch(searchUrl);
+      if (sr.ok) {
+        const sd = await sr.json();
+        const pages = Object.values(sd?.query?.pages || {}).sort((a, b) => (a.index || 99) - (b.index || 99));
+        for (const p of pages) {
+          const img = p.original?.source || p.thumbnail?.source || "";
+          if (img) return { title: p.title, extract: p.extract || "", img };
+        }
+        if (pages[0]) {
+          const commons = await fetchCommonsFallback(clean).catch(() => null);
+          if (commons) return { ...commons, title: pages[0].title, extract: pages[0].extract || commons.extract };
+        }
+      }
+
+      return await fetchCommonsFallback(clean).catch(() => null);
+    }
 
     async function loadWikiPicture(term) {
       const clean = term.trim();
@@ -1300,11 +1334,9 @@
       picSearchInput.value = clean;
       picStage.innerHTML = `<span style="color:var(--muted); font-size:13px;">Searching Wikipedia...</span>`;
       try {
-        const res = await fetch(`https://en.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(clean)}`);
-        const data = await res.json();
-        const imgUrl = data?.thumbnail?.source || data?.originalimage?.source;
-        picStage.innerHTML = imgUrl
-          ? `<img id="wikiImg" src="${imgUrl}" alt="${clean}" />`
+        const info = await fetchSmartWikiImage(clean);
+        picStage.innerHTML = info?.img
+          ? `<img id="wikiImg" src="${info.img}" alt="${info.title || clean}" /><div class="pic-caption"><strong>${info.title || clean}</strong> — ${(info.extract || "").slice(0, 180)}</div>`
           : `<span style="color:var(--muted); font-size:13px;">No Wikipedia image found for "${clean}".</span>`;
       } catch {
         picStage.innerHTML = `<span style="color:var(--muted); font-size:13px;">Could not load image right now.</span>`;
@@ -1313,7 +1345,7 @@
 
     document.getElementById("openPicBtn").addEventListener("click", () => {
       picDrawer.classList.add("open");
-      const seed = (currentPopupData?.query || popupSearchInput.value || "").split(" ")[0];
+      const seed = (currentPopupData?.query || popupSearchInput.value || "").trim();
       if (seed) loadWikiPicture(seed);
       else picSearchInput.focus();
     });
@@ -1364,4 +1396,3 @@
   </script>
 </body>
 </html>
-```[cite: 5]
