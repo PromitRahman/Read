@@ -208,10 +208,10 @@
       cursor: pointer;
     }
     .tool-btn.active { background: var(--accent); color: #fff; border-color: var(--accent); }
-    .mobile-only-btn { display: none; }
-    @media (max-width: 768px) {
-      .mobile-only-btn { display: inline-flex; align-items: center; }
-    }
+    .tool-btn.mode-hl.active { background: #fef08a; color: #18181b; border-color: #ca8a04; }
+    .tool-btn.mode-ul.active { background: #fee2e2; color: #dc2626; border-color: #dc2626; }
+    .tool-btn.mode-tr.active { background: #dcfce7; color: #1e6b3b; border-color: #1e6b3b; }
+    .tool-btn.mode-wiki.active { background: #dbeafe; color: #1d4ed8; border-color: #1d4ed8; }
 
     .color-dots { display: flex; align-items: center; gap: 7px; }
     .color-dot {
@@ -247,8 +247,21 @@
       -webkit-user-select: text;
       transition: background 0.2s ease, color 0.2s ease;
     }
-    .reader-card mark.hl { background: var(--hl); color: #18181b; padding: 1px 2px; border-radius: 3px; }
-    .reader-card span.ul { text-decoration: underline; text-decoration-color: var(--ul); text-decoration-thickness: 2.5px; color: var(--ul); }
+    .reader-card mark.hl, .reader-card span.hl {
+      background: var(--hl);
+      color: #18181b;
+      padding: 1px 3px;
+      border-radius: 4px;
+      cursor: pointer;
+    }
+    .reader-card span.ul {
+      text-decoration: underline;
+      text-decoration-color: var(--ul);
+      text-decoration-thickness: 2.5px;
+      text-underline-offset: 3px;
+      color: var(--ul);
+      cursor: pointer;
+    }
     .reader-card h1, .reader-card h2, .reader-card h3, .reader-card h4 {
       margin: 18px 0 8px;
       line-height: 1.35;
@@ -257,54 +270,6 @@
     .reader-card p { margin: 0 0 12px; }
     .reader-card ul, .reader-card ol { margin: 6px 0 14px; padding-left: 24px; }
     .reader-card li { margin-bottom: 5px; }
-
-    .board-action-bar, .sel-pill {
-      position: fixed;
-      z-index: 68;
-      display: none;
-      gap: 6px;
-      padding: 6px;
-      border-radius: 999px;
-      background: #141821;
-      border: 1px solid rgba(255,255,255,0.16);
-      box-shadow: 0 12px 28px rgba(0,0,0,0.45);
-    }
-    .board-action-bar.open { display: flex; }
-    .sel-pill.open { display: flex; }
-    @media (hover: none) and (pointer: coarse), (max-width: 768px) {
-      .sel-pill.open { display: none !important; }
-    }
-    .board-action-bar button, .sel-pill button {
-      border: 0;
-      border-radius: 999px;
-      padding: 6px 11px;
-      background: rgba(255,255,255,0.08);
-      color: #fff;
-      font-size: 12px;
-      font-weight: 700;
-      cursor: pointer;
-    }
-    .board-action-bar button:hover, .sel-pill button:hover { background: var(--accent); }
-
-    /* Mobile Mark Action Sheet */
-    .mobile-mark-sheet {
-      position: fixed;
-      left: 0;
-      right: 0;
-      bottom: 0;
-      z-index: 78;
-      display: none;
-      flex-direction: column;
-      gap: 10px;
-      background: var(--surface);
-      color: var(--ink);
-      border-top: 2px solid var(--accent);
-      border-radius: 20px 20px 0 0;
-      padding: 16px;
-      box-shadow: 0 -14px 36px rgba(0,0,0,0.45);
-    }
-    .mobile-mark-sheet.open { display: flex; }
-    .mobile-mark-actions { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
 
     .side-stack { display: flex; flex-direction: column; gap: 12px; }
     .side-card {
@@ -558,10 +523,11 @@
       <div class="color-dots" id="colorDots"></div>
       <button class="tool-btn" id="fontDown" type="button">A-</button>
       <button class="tool-btn" id="fontUp" type="button">A+</button>
-      <button class="tool-btn active" data-mode="highlight" type="button">Highlight</button>
-      <button class="tool-btn" data-mode="underline" type="button">Red Underline</button>
+      <button class="tool-btn mode-hl active" data-mode="Highlight" type="button">Highlight</button>
+      <button class="tool-btn mode-ul" data-mode="Underline" type="button">Red Underline</button>
+      <button class="tool-btn mode-tr" data-mode="Translate" type="button">Translate Line</button>
+      <button class="tool-btn mode-wiki" data-mode="Wiki" type="button">Wiki Image</button>
       <button class="tool-btn" id="openLookupBtn" type="button">Search / Translate</button>
-      <button class="tool-btn mobile-only-btn" id="mobileMarkBtn" type="button">Mark</button>
     </div>
 
     <div class="workspace">
@@ -593,35 +559,6 @@
       <div>All rights reserved. Developed by Promit.</div>
     </footer>
   </main>
-
-  <!-- Mobile Mark Sheet (after dragging sentence + tapping Mark) -->
-  <div class="mobile-mark-sheet" id="mobileMarkSheet" role="dialog" aria-label="Mark Selection">
-    <div class="popup-top" style="margin-bottom:2px;">
-      <strong>Mark Selection</strong>
-      <button class="icon-btn" id="closeMobileMarkBtn" type="button">✕</button>
-    </div>
-    <div id="mobileMarkPreview" style="font-size:13px; color:var(--muted); max-height:54px; overflow:auto;"></div>
-    <div class="mobile-mark-actions">
-      <button class="tool-btn active" id="sheetHighlightBtn" type="button">Highlight</button>
-      <button class="tool-btn" id="sheetUnderlineBtn" type="button">Underline</button>
-      <button class="tool-btn" id="sheetTranslateBtn" type="button">Translate</button>
-    </div>
-  </div>
-
-  <!-- Desktop Selection Pill -->
-  <div class="sel-pill" id="selPill" role="toolbar" aria-label="Selection Actions">
-    <button type="button" id="pillMarkBtn">Mark</button>
-    <button type="button" id="pillTranslateBtn">Translate</button>
-    <button type="button" id="pillVocabBtn">Vocab</button>
-  </div>
-
-  <!-- Board Long-Press / Context Action Bar -->
-  <div class="board-action-bar" id="boardActionBar" role="menu">
-    <button type="button" id="actPaste">Paste</button>
-    <button type="button" id="actCopy">Copy</button>
-    <button type="button" id="actSelectAll">Select All</button>
-    <button type="button" id="actPdf">Add PDF</button>
-  </div>
 
   <!-- Vocab / Translation Popup -->
   <div class="vocab-popup" id="vocabPopup">
@@ -684,8 +621,6 @@
       COURSE_URL: "https://promitrahman.github.io/Course/",
       DEMO_AUTO_APPROVE: false
     };
-
-    const isTouchDevice = () => window.matchMedia("(hover: none) and (pointer: coarse)").matches || window.innerWidth <= 768;
 
     // Gate & re-verification
     const gateScreen = document.getElementById("gateScreen");
@@ -762,12 +697,10 @@
       { name: "Blue", hex: "#1d4ed8" },
       { name: "Cream", hex: "#f4f4f5" }
     ];
-    let mode = "highlight";
+    let dragMode = "Highlight"; // Highlight | Underline | Translate | Wiki
     let fontSize = 19;
     let currentColor = "";
     let currentPopupData = null;
-    let savedRange = null;
-    let savedSelectionText = "";
     const undoStack = [];
     const vocabCache = JSON.parse(localStorage.getItem("promit_vocab_cache") || "{}");
     const vocabEntries = [];
@@ -844,7 +777,7 @@
 
     const deck = [{
       title: "Welcome Note",
-      html: "<p>Drag across any sentence on mobile, then tap <strong>Mark</strong> beside Search/Translate to Highlight, Underline, or Translate. Tap a single word for dictionary meaning.</p>",
+      html: "<p>Select <strong>Highlight</strong> or <strong>Red Underline</strong> in the bar, then drag across any line to mark it automatically. Tap a marked line again to remove it. Tap any word for instant dictionary meaning.</p>",
       color: ""
     }];
     let deckIndex = 0;
@@ -865,7 +798,7 @@
 
     function loadDeckItem(idx) {
       if (!deck.length) {
-        deck.push({ title: "Blank Stage", html: "<p>Long-press to paste text or upload a PDF.</p>", color: "" });
+        deck.push({ title: "Blank Stage", html: "<p>Paste text or upload a PDF.</p>", color: "" });
         idx = 0;
       }
       deckIndex = Math.max(0, Math.min(deck.length - 1, idx));
@@ -912,12 +845,14 @@
       colorDots.appendChild(dot);
     });
 
-    document.querySelectorAll("[data-mode]").forEach(btn => {
-      btn.addEventListener("click", () => {
-        document.querySelectorAll("[data-mode]").forEach(b => b.classList.remove("active"));
-        btn.classList.add("active");
-        mode = btn.dataset.mode;
+    function setDragMode(mode) {
+      dragMode = mode;
+      document.querySelectorAll("[data-mode]").forEach(b => {
+        b.classList.toggle("active", b.dataset.mode === mode);
       });
+    }
+    document.querySelectorAll("[data-mode]").forEach(btn => {
+      btn.addEventListener("click", () => setDragMode(btn.dataset.mode));
     });
 
     const themeBtn = document.getElementById("themeBtn");
@@ -944,49 +879,11 @@
     document.getElementById("undoBtn").addEventListener("click", () => { if (undoStack.length) reader.innerHTML = undoStack.pop(); });
     document.getElementById("clearMarksBtn").addEventListener("click", () => {
       pushUndo();
-      reader.querySelectorAll("mark.hl").forEach(m => m.replaceWith(...m.childNodes));
-      reader.querySelectorAll("span.ul").forEach(s => s.replaceWith(...s.childNodes));
+      reader.querySelectorAll("mark.hl, span.hl, span.ul").forEach(m => m.replaceWith(...m.childNodes));
+      reader.normalize();
     });
 
-    // Long-press / context menu on Main Board
-    const actionBar = document.getElementById("boardActionBar");
-    let pressTimer = null;
-    function openActionBar(x, y) {
-      actionBar.style.left = `${Math.max(12, Math.min(x, window.innerWidth - 260))}px`;
-      actionBar.style.top = `${Math.max(12, y - 48)}px`;
-      actionBar.classList.add("open");
-    }
-    reader.addEventListener("pointerdown", e => {
-      if (e.pointerType === "mouse" && e.button === 2) return;
-      pressTimer = setTimeout(() => openActionBar(e.clientX, e.clientY), 560);
-    });
-    ["pointerup", "pointercancel", "pointermove"].forEach(evt => reader.addEventListener(evt, () => clearTimeout(pressTimer)));
-    reader.addEventListener("contextmenu", e => { e.preventDefault(); openActionBar(e.clientX, e.clientY); });
-    document.addEventListener("pointerdown", e => {
-      if (!e.target.closest("#boardActionBar") && !e.target.closest("#reader")) actionBar.classList.remove("open");
-    });
-    document.getElementById("actSelectAll").addEventListener("click", () => {
-      const range = document.createRange();
-      range.selectNodeContents(reader);
-      const sel = window.getSelection();
-      sel.removeAllRanges();
-      sel.addRange(range);
-      actionBar.classList.remove("open");
-    });
-    document.getElementById("actCopy").addEventListener("click", async () => {
-      const text = window.getSelection()?.toString() || reader.innerText;
-      try { await navigator.clipboard.writeText(text); } catch {}
-      actionBar.classList.remove("open");
-    });
-    document.getElementById("actPaste").addEventListener("click", async () => {
-      actionBar.classList.remove("open");
-      try {
-        const txt = await navigator.clipboard.readText();
-        if (txt?.trim()) { addTextItemToDeck(`Pasted #${deck.length + 1}`, txt); return; }
-      } catch {}
-      reader.setAttribute("contenteditable", "true");
-      reader.focus();
-    });
+    // Paste handling (always fresh clipboard, no stale selection state)
     reader.addEventListener("paste", e => {
       const cd = e.clipboardData || window.clipboardData;
       const html = cd?.getData("text/html") || "";
@@ -1000,11 +897,6 @@
             : plainTextToStructuredHtml(plain);
         addRichItemToDeck(`Pasted #${deck.length + 1}`, finalHtml);
       }
-      if (reader.getAttribute("contenteditable") === "true") reader.removeAttribute("contenteditable");
-    });
-    document.getElementById("actPdf").addEventListener("click", () => {
-      actionBar.classList.remove("open");
-      document.getElementById("pdfInput").click();
     });
 
     // PDF upload
@@ -1138,119 +1030,71 @@
     document.getElementById("popupSearchBtn").addEventListener("click", runPopupSearch);
     popupSearchInput.addEventListener("keydown", e => { if (e.key === "Enter") runPopupSearch(); });
 
-    // Mobile-safe selection capture (single action path, no fighting native copy/paste)
-    const selPill = document.getElementById("selPill");
-    const mobileMarkSheet = document.getElementById("mobileMarkSheet");
-    const mobileMarkPreview = document.getElementById("mobileMarkPreview");
+    // --- Header-mode Drag-to-Mark + Toggle-to-Remove + Instant Tap Dictionary ---
+    function wrapRangeSafe(range, className) {
+      const span = document.createElement("span");
+      span.className = className;
+      try {
+        range.surroundContents(span);
+      } catch {
+        const frag = range.extractContents();
+        span.appendChild(frag);
+        range.insertNode(span);
+      }
+    }
 
-    function captureReaderSelection() {
+    async function handleReaderSelectionEnd() {
       const sel = window.getSelection();
-      if (!sel || !sel.rangeCount || sel.isCollapsed) return false;
+      if (!sel || sel.isCollapsed || !sel.rangeCount) return false;
       const range = sel.getRangeAt(0);
       if (!reader.contains(range.commonAncestorContainer)) return false;
       const text = sel.toString().trim();
       if (!text) return false;
-      savedRange = range.cloneRange();
-      savedSelectionText = text;
+
+      if (dragMode === "Translate") {
+        sel.removeAllRanges();
+        await lookupAndShow(text, text.includes(" "));
+        return true;
+      }
+      if (dragMode === "Wiki") {
+        sel.removeAllRanges();
+        picDrawer.classList.add("open");
+        await loadWikiPicture(text);
+        return true;
+      }
+
+      pushUndo();
+      wrapRangeSafe(range, dragMode === "Underline" ? "ul" : "hl");
+      sel.removeAllRanges();
       return true;
     }
 
-    function wrapRangeSafe(range, tagName, className) {
-      const wrapper = document.createElement(tagName);
-      wrapper.className = className;
-      try {
-        range.surroundContents(wrapper);
-        return true;
-      } catch {
-        const frag = range.extractContents();
-        wrapper.appendChild(frag);
-        range.insertNode(wrapper);
-        return true;
-      }
-    }
-
-    function applyMarkWithMode(targetMode) {
-      if (!savedRange) return;
-      pushUndo();
-      if (targetMode === "underline") wrapRangeSafe(savedRange, "span", "ul");
-      else wrapRangeSafe(savedRange, "mark", "hl");
-      savedRange = null;
-      window.getSelection()?.removeAllRanges();
-      selPill.classList.remove("open");
-      mobileMarkSheet.classList.remove("open");
-    }
-
-    function positionSelPill(range) {
-      if (isTouchDevice()) { selPill.classList.remove("open"); return; }
-      const rect = range.getBoundingClientRect();
-      if (!rect || (!rect.width && !rect.height)) return;
-      const top = Math.max(66, rect.top - 48);
-      const left = Math.max(12, Math.min(rect.left + rect.width / 2 - 110, window.innerWidth - 236));
-      selPill.style.top = `${top}px`;
-      selPill.style.left = `${left}px`;
-      selPill.classList.add("open");
-    }
-
-    ["pointerup", "touchend", "mouseup"].forEach(evt => {
-      reader.addEventListener(evt, () => {
-        setTimeout(() => {
-          if (captureReaderSelection()) {
-            positionSelPill(savedRange);
-          } else if (!isTouchDevice()) {
-            selPill.classList.remove("open");
-          }
-        }, 60);
-      });
-    });
-
-    // Mobile Mark button beside Search / Translate
-    document.getElementById("mobileMarkBtn").addEventListener("click", () => {
-      captureReaderSelection();
-      const text = (savedSelectionText || "").trim();
-      mobileMarkPreview.textContent = text ? `"${text}"` : "Drag across a sentence first, then tap Mark.";
-      mobileMarkSheet.classList.add("open");
-    });
-    document.getElementById("closeMobileMarkBtn").addEventListener("click", () => mobileMarkSheet.classList.remove("open"));
-    document.getElementById("sheetHighlightBtn").addEventListener("click", () => applyMarkWithMode("highlight"));
-    document.getElementById("sheetUnderlineBtn").addEventListener("click", () => applyMarkWithMode("underline"));
-    document.getElementById("sheetTranslateBtn").addEventListener("click", async () => {
-      const line = (savedSelectionText || "").trim();
-      mobileMarkSheet.classList.remove("open");
-      savedRange = null;
-      window.getSelection()?.removeAllRanges();
-      if (line) await lookupAndShow(line, true);
-    });
-
-    document.getElementById("pillMarkBtn").addEventListener("click", () => applyMarkWithMode(mode));
-    document.getElementById("pillTranslateBtn").addEventListener("click", async () => {
-      const line = savedSelectionText || window.getSelection()?.toString().trim();
-      selPill.classList.remove("open");
-      if (line) await lookupAndShow(line, true);
-    });
-    document.getElementById("pillVocabBtn").addEventListener("click", async () => {
-      const word = (savedSelectionText || window.getSelection()?.toString().trim() || "").split(/\s+/)[0];
-      selPill.classList.remove("open");
-      if (word) await lookupAndShow(word, false);
-    });
-
-    document.getElementById("translateLineBtn").addEventListener("click", async () => {
-      captureReaderSelection();
-      const line = (savedSelectionText || "").trim();
-      if (line) await lookupAndShow(line, true);
-      else {
-        vocabPopup.className = "vocab-popup open sentence-mode";
-        popupSearchInput.focus();
-      }
-    });
-
-    // Single tap word lookup (desktop + mobile)
     let touchMoved = false;
     reader.addEventListener("touchstart", () => { touchMoved = false; }, { passive: true });
     reader.addEventListener("touchmove", () => { touchMoved = true; }, { passive: true });
 
+    reader.addEventListener("touchend", () => {
+      setTimeout(() => { handleReaderSelectionEnd(); }, 40);
+    }, { passive: true });
+
+    reader.addEventListener("mouseup", () => {
+      setTimeout(() => { handleReaderSelectionEnd(); }, 10);
+    });
+
     reader.addEventListener("click", async e => {
       if (touchMoved) { touchMoved = false; return; }
       if (window.getSelection()?.toString().trim()) return;
+
+      // Tap an already-marked span in Highlight/Underline mode to toggle it off
+      const markEl = e.target.closest?.("mark.hl, span.hl, span.ul");
+      if (markEl && (dragMode === "Highlight" || dragMode === "Underline")) {
+        pushUndo();
+        markEl.replaceWith(...markEl.childNodes);
+        reader.normalize();
+        return;
+      }
+
+      // Instant dictionary lookup on single tap
       let range = null;
       if (document.caretRangeFromPoint) range = document.caretRangeFromPoint(e.clientX, e.clientY);
       else if (document.caretPositionFromPoint) {
@@ -1264,7 +1108,25 @@
       while (s > 0 && /[A-Za-z'-]/.test(text[s - 1])) s--;
       while (end < text.length && /[A-Za-z'-]/.test(text[end])) end++;
       const word = text.slice(s, end).replace(/^['-]+|['-]+$/g, "");
-      if (word) await lookupAndShow(word, false);
+      if (!word) return;
+
+      if (dragMode === "Wiki") {
+        picDrawer.classList.add("open");
+        await loadWikiPicture(word);
+        return;
+      }
+      await lookupAndShow(word, false);
+    });
+
+    document.getElementById("translateLineBtn").addEventListener("click", async () => {
+      const line = window.getSelection()?.toString().trim() || "";
+      if (line) {
+        window.getSelection()?.removeAllRanges();
+        await lookupAndShow(line, true);
+      } else {
+        vocabPopup.className = "vocab-popup open sentence-mode";
+        popupSearchInput.focus();
+      }
     });
 
     document.getElementById("closePopupBtn").addEventListener("click", () => vocabPopup.classList.remove("open"));
