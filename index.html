@@ -241,6 +241,8 @@
       overflow-wrap: anywhere;
       user-select: text;
       -webkit-user-select: text;
+      -webkit-touch-callout: none;
+      touch-action: manipulation;
       outline: none;
       transition: background 0.2s ease, color 0.2s ease;
     }
@@ -271,7 +273,7 @@
     /* Floating Selection Action Bar (Highlight / Underline / Translate Line) */
     .selection-bar {
       position: fixed;
-      z-index: 65;
+      z-index: 2147483647;
       display: none;
       align-items: center;
       gap: 6px;
@@ -280,6 +282,7 @@
       background: var(--header);
       border: 1px solid rgba(255,255,255,0.18);
       box-shadow: 0 12px 28px rgba(0,0,0,0.45);
+      pointer-events: auto;
     }
     .selection-bar.open { display: inline-flex; }
     .sel-action-btn {
@@ -935,6 +938,18 @@
       reader.normalize();
     });
 
+    // Guard accidental typing inside inputmode="none" reader while keeping paste working
+    reader.addEventListener("beforeinput", e => {
+      if (e.inputType === "insertFromPaste" || e.inputType === "insertFromDrop") return;
+      if (e.inputType && e.inputType.startsWith("insert")) e.preventDefault();
+    });
+    reader.addEventListener("keydown", e => {
+      const isPasteShortcut = (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "v";
+      if (!isPasteShortcut && e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey) {
+        e.preventDefault();
+      }
+    });
+
     // Paste handling (board paste event, global paste, + Paste button fallback modal)
     const pasteModal = document.getElementById("pasteModal");
     const pasteFallbackArea = document.getElementById("pasteFallbackArea");
@@ -1146,8 +1161,11 @@
 
       selectionBar.classList.add("open");
       const barRect = selectionBar.getBoundingClientRect();
+      const isTouch = window.matchMedia("(pointer: coarse)").matches;
       const left = Math.max(10, Math.min(window.innerWidth - barRect.width - 10, rect.left + rect.width / 2 - barRect.width / 2));
-      const top = rect.top > barRect.height + 14 ? rect.top - barRect.height - 10 : rect.bottom + 10;
+      const top = isTouch
+        ? rect.bottom + 46
+        : (rect.top > barRect.height + 14 ? rect.top - barRect.height - 10 : rect.bottom + 10);
       selectionBar.style.left = left + "px";
       selectionBar.style.top = Math.max(8, Math.min(window.innerHeight - barRect.height - 8, top)) + "px";
     }
@@ -1162,9 +1180,12 @@
       hideSelectionBar();
     }
 
-    document.getElementById("selHighlightBtn").addEventListener("mousedown", e => e.preventDefault());
-    document.getElementById("selUnderlineBtn").addEventListener("mousedown", e => e.preventDefault());
-    document.getElementById("selTranslateBtn").addEventListener("mousedown", e => e.preventDefault());
+    ["pointerdown", "mousedown", "touchstart"].forEach(evt => {
+      selectionBar.addEventListener(evt, e => {
+        e.preventDefault();
+        e.stopPropagation();
+      }, { passive: false });
+    });
 
     document.getElementById("selHighlightBtn").addEventListener("click", () => applyMarkFromSavedRange("hl"));
     document.getElementById("selUnderlineBtn").addEventListener("click", () => applyMarkFromSavedRange("ul"));
@@ -1175,6 +1196,11 @@
       savedSelectionText = "";
       hideSelectionBar();
       if (text) await lookupAndShow(text, true);
+    });
+
+    reader.addEventListener("contextmenu", e => {
+      e.preventDefault();
+      positionSelectionBar();
     });
 
     let touchMoved = false;
